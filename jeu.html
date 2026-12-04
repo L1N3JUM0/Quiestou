@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#111">
+<title>Chouff – La Journée</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0d14;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:system-ui,-apple-system,sans-serif;color:#fff}
+#c{position:absolute;image-rendering:pixelated}
+#pad{position:absolute;left:max(10px,env(safe-area-inset-left));bottom:14px;width:150px;height:76px;display:flex;gap:6px}
+#pad div{flex:1;border-radius:18px;background:rgba(255,255,255,.13);border:2px solid rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;font-size:26px}
+#pad div.on{background:rgba(255,255,255,.38)}
+.btn{position:absolute;width:62px;height:62px;border-radius:50%;background:rgba(255,255,255,.13);border:2px solid rgba(255,255,255,.3);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px;line-height:1}
+.btn small{font-size:9px;opacity:.8;margin-top:2px}
+.btn.on{background:rgba(255,255,255,.4)}
+#bA{right:max(12px,env(safe-area-inset-right));bottom:14px}
+#bB{right:calc(max(12px,env(safe-area-inset-right)) + 72px);bottom:30px}
+#bU{right:calc(max(12px,env(safe-area-inset-right)) + 30px);bottom:88px}
+#ctl{display:none}
+#dlg{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;width:min(600px,64vw);background:rgba(10,12,22,.94);border:2px solid #f2c14e;border-radius:12px;padding:10px 14px;display:none;z-index:5}
+#dwho{color:#f2c14e;font-weight:700;font-size:13px;margin-bottom:3px}
+#dtxt{font-size:14px;line-height:1.35}
+#dch{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#dch button,.mbtn{background:#263048;color:#fff;border:1px solid #5a6a90;border-radius:8px;padding:8px 10px;font-size:13px;flex:1 1 40%}
+#dnext{position:absolute;right:10px;bottom:4px;font-size:11px;opacity:.6}
+#menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(#1b2340,#07080d);z-index:6;overflow:auto}
+#menu .box{max-width:720px;width:92vw;padding:12px;text-align:center}
+#menu h1{font-size:26px;margin:4px 0;color:#f2c14e;letter-spacing:2px;text-shadow:3px 3px 0 #7a1f1f}
+#menu p{margin:4px 0;font-size:13px;opacity:.85}
+.mbtn{display:inline-block;margin:5px;min-width:180px;font-size:15px;padding:10px 14px;flex:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;margin-top:8px}
+.card{background:#1d2440;border:1px solid #3c4a78;border-radius:8px;padding:6px;font-size:12px;text-align:center}
+.card b{display:block;font-size:14px;color:#f2c14e}
+.card canvas{display:block;margin:2px auto;image-rendering:pixelated}
+.list{text-align:left;font-size:13px;margin:6px auto;max-width:460px;columns:2;column-gap:16px}
+.list div{break-inside:avoid;margin:2px 0}
+#rot{position:absolute;inset:0;background:#07080d;display:none;align-items:center;justify-content:center;text-align:center;z-index:9;font-size:18px;padding:20px}
+@media (orientation:portrait){#rot{display:flex}}
+#keypad{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:8px}
+#keypad button{background:#263048;color:#fff;border:1px solid #5a6a90;border-radius:8px;padding:8px 0;font-size:16px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ctl">
+  <div id="pad"><div data-k="l">◀</div><div data-k="r">▶</div></div>
+  <div class="btn" id="bU" data-k="u">⇧<small>action</small></div>
+  <div class="btn" id="bB" data-k="b">🎵<small>sifflet</small></div>
+  <div class="btn" id="bA" data-k="a">▲<small>saut</small></div>
+</div>
+<div id="dlg"><div id="dwho"></div><div id="dtxt"></div><div id="dch"></div><div id="dnext">touche pour continuer ▸</div></div>
+<div id="menu"></div>
+<div id="rot">📱↻<br><br>Tourne ton téléphone<br>en mode paysage</div>
+<script>
+'use strict';
+/* ================== OUTILS ================== */
+const $=s=>document.querySelector(s);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const ri=(a,b)=>Math.floor(rnd(a,b+1));
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=ri(0,i);[a[i],a[j]]=[a[j],a[i]];}return a;};
+const fmt=m=>{m=Math.floor(m);return Math.floor(m/60)+'h'+String(m%60).padStart(2,'0');};
+const W=320,H=180,FLOOR=160;
+
+/* ================== PERSONNAGES ================== */
+// Bonus inventés : à ajuster avec les vrais traits de chacun.
+const AEDS=[
+ {n:'Rose-Line',perk:"Patience d'acier",d:'+1 cœur de patience',hp:1,skin:'#c98b5e',hair:'#1e120a',shirt:'#c2417a',pants:'#2d3550',long:1},
+ {n:'Brad',perk:'Sprinter',d:'Court 25 % plus vite',spd:1.25,skin:'#f0c8a0',hair:'#7a4a1c',shirt:'#3b7dd8',pants:'#333'},
+ {n:'Melvin',perk:'Sifflet du portail',d:'Sifflet longue portée',range:1.6,skin:'#8a5a3a',hair:'#111',shirt:'#e07b28',pants:'#2b2b38'},
+ {n:'Clara',perk:'Double café',d:'Le café rend 2× plus',cafe:2,skin:'#f3cfb0',hair:'#c9a050',shirt:'#5fb37a',pants:'#3a3550',long:1},
+ {n:'Linda',perk:'Regard noir',d:'Les élèves restent figés 2× plus longtemps',freeze:2,skin:'#e8b890',hair:'#4a2a18',shirt:'#8e4fc7',pants:'#2d2d2d',long:1},
+ {n:'Aimad',perk:'Ressort',d:'Saute plus haut',jump:1.12,skin:'#b98058',hair:'#151515',shirt:'#2aa198',pants:'#30304a'},
+ {n:'Julien',perk:"Habitué de l'ULIS",d:'Gabryel lui fait confiance tout de suite',gab:1,skin:'#eec39a',hair:'#3a2615',shirt:'#263782',pants:'#222'},
+ {n:'Thomas',perk:'Zen',d:'Reste invincible plus longtemps après un choc',inv:1.8,skin:'#f1c9a5',hair:'#9a6a30',shirt:'#c23b3b',pants:'#2f3a4a'},
+ {n:'Milouda',perk:'Oreille fine',d:'Plus de temps pour répondre au talkie',alert:1.8,skin:'#c88f62',hair:'#1a0f08',shirt:'#d9a62e',pants:'#2b2b44',long:1},
+ {n:'Sufian',perk:'Polyglotte',d:"Comprend Omer sans hésiter",omer:1,skin:'#a8724c',hair:'#0f0f0f',shirt:'#4a6cd4',pants:'#252525'},
+];
+const YANIS={n:'Yanis',perk:'Ultra marseillais',d:'Rapide et endurant (+1 cœur)',spd:1.15,hp:1,skin:'#d7a17a',hair:'#141414',shirt:'#7ec8ef',pants:'#f4f4f4',secret:1};
+const aedList=()=>prog.eggs.yanis?AEDS.concat([YANIS]):AEDS;
+
+const QUESTS=[
+ ['omer','Omer et les pictogrammes'],['boussat',"L'énigme de M. Boussat"],['registre','Le registre de M. Louise Rose'],
+ ['cd','Le CD de Dalida'],['gabryel','Les confidences de Gabryel'],['segpa','Le digicode SEGPA'],
+ ['crepe','La crêpe parfaite'],['maxens','Spider-Max descend'],['tramier','Le fantôme de M. Tramier'],
+ ['yanis','Le retour de Yanis'],['taig','Premiers secours pour Taïg'],['fariz','Fariz à la cantine'],['bagarre','Naïl contre Saïd'],
+];
+const EGGS=[['cafe5','Caféinomane (5 cafés dans la journée)'],['perm30','Chouffeur d\'élite (30 élèves en perm)'],['yanis','Yanis est jouable'],['dalida','Gabryel chante (très) faux']];
+
+/* ================== SAUVEGARDE ================== */
+const SKEY='chouff_jeu_v1';
+const defProg=()=>({done:{},eggs:{},items:{},segpa:0,plante:0,bonusHp:0,days:0,day:null});
+let prog=(()=>{try{return Object.assign(defProg(),JSON.parse(localStorage.getItem(SKEY)||'{}'));}catch(e){return defProg();}})();
+function save(){try{localStorage.setItem(SKEY,JSON.stringify(prog));}catch(e){}}
+
+/* ================== HORAIRES ================== */
+// [début, fin, nom, agitation 0..3] en minutes depuis minuit
+const PER=[[450,480,'Accueil',1],[480,533,'M1',0],[533,537,'Intercours',2],[537,590,'M2',0],[590,605,'Récré',3],[605,658,'M3',0],[658,662,'Intercours',2],[662,715,'M4',0],[715,805,'Pause méridienne',3],[805,863,'S1',0],[863,867,'Intercours',2],[867,920,'S2',0],[920,935,'Récré',3],[935,988,'S3',0],[988,992,'Intercours',2],[992,1043,'S4',0],[1043,1051,'Sortie',3]];
+const DAY_END=1050, MIN_PER_FRAME=1/72; // 1 minute de jeu = 1,2 s
+const period=m=>PER.find(p=>m>=p[0]&&m<p[1])||PER[PER.length-1];
+
+/* ================== SALLES ================== */
+const D=(x,to,tx,label,extra)=>Object.assign({x,to,tx,label},extra||{});
+const R={
+ portail:{name:'Portail',w:320,out:1,right:'cour',plats:[],doors:[],signs:[[150,'COLLÈGE PAUL GAULTHIER']],base:0},
+ cour:{name:'Cour',w:640,out:1,left:'portail',right:'hall',plats:[[200,140,48],[300,140,48],[430,118,48]],
+   doors:[D(80,'artsRDC',48,'Bât. Arts',{lock:'cleArts'}),D(540,'refectoire',48,'Réfectoire')],signs:[[300,'PAS DE BALLON CONTRE LE MUR']],base:2},
+ hall:{name:'Hall',w:480,wall:'#c9b48a',left:'cour',right:'couloirRDC',plats:[[220,128,64]],
+   doors:[D(100,'vie',48,'Vie scolaire'),D(380,'couloir1',48,'Escalier ↑')],signs:[[250,'ACCUEIL']],base:1.5},
+ vie:{name:'Vie scolaire',w:320,wall:'#9fb7c9',plats:[[120,128,60]],doors:[D(40,'hall',102,'Hall')],signs:[[150,'BUREAU CPE']],base:0},
+ couloirRDC:{name:'Couloir RDC',w:480,wall:'#b9c4a0',left:'hall',plats:[[240,128,80]],
+   doors:[D(160,'ulis',48,'ULIS'),D(440,'segpa',48,'Aile SEGPA',{code:1})],signs:[],base:1.5},
+ ulis:{name:'Salle ULIS',w:320,wall:'#e3c6a4',plats:[[110,132,60]],doors:[D(40,'couloirRDC',162,'Couloir')],signs:[[200,'ULIS ♥']],base:0},
+ couloir1:{name:'Couloir 1er étage',w:480,wall:'#a9b8d6',plats:[[100,128,48],[260,128,40]],
+   doors:[D(40,'hall',382,'Escalier ↓'),D(200,'gestion',48,'Gestion'),D(330,'perm',48,'Perm'),D(440,'couloir2',442,'Escalier ↑')],signs:[],base:1.5},
+ gestion:{name:'Bureau de la gestion',w:320,wall:'#c4b0c9',plats:[[150,132,80]],doors:[D(40,'couloir1',202,'Couloir')],signs:[[220,'GESTION']],base:0},
+ perm:{name:'Perm',w:480,wall:'#bfb39a',plats:[[120,136,48],[220,136,48]],doors:[D(40,'couloir1',332,'Couloir')],signs:[[170,'SILENCE SVP']],base:1,always:1},
+ couloir2:{name:'Couloir 2e étage',w:480,wall:'#d1a9a9',plats:[[120,128,48],[176,98,40]],doors:[D(440,'couloir1',442,'Escalier ↓')],signs:[[300,'NE PAS GRIMPER SUR LES CASIERS']],base:1.5},
+ artsRDC:{name:'Bât. Arts – RDC',w:480,wall:'#e0b8d0',plats:[[160,128,40],[220,100,40],[280,72,48]],
+   doors:[D(40,'cour',82,'Cour'),D(440,'arts1',442,'Escalier ↑')],signs:[[120,'ARTS PLASTIQUES']],base:.5},
+ arts1:{name:'Bât. Arts – 1er',w:480,wall:'#c8b0e0',plats:[[300,128,40],[240,100,40],[170,72,40],[100,48,40]],
+   doors:[D(440,'artsRDC',442,'Escalier ↓')],signs:[[360,'SALLE DE MUSIQUE']],base:0},
+ segpa:{name:'Aile SEGPA',w:480,wall:'#a8c9b0',plats:[[210,128,40]],
+   doors:[D(40,'couloirRDC',442,'Sortie'),D(150,'cuisine',48,'Cuisine'),D(270,'habitat',48,'Habitat'),D(390,'horti',48,'Horticulture')],signs:[],base:1},
+ cuisine:{name:'Atelier Cuisine',w:320,wall:'#e8e2d0',plats:[[150,128,96]],doors:[D(40,'segpa',152,'Couloir')],signs:[],base:0},
+ habitat:{name:'Atelier Habitat',w:480,wall:'#8a8f99',dark:1,plats:[[100,128,64],[300,120,60]],doors:[D(40,'segpa',272,'Couloir')],signs:[],base:0},
+ horti:{name:'Atelier Horticulture',w:400,wall:'#9fd19a',plats:[],doors:[D(40,'segpa',392,'Couloir')],signs:[],base:0},
+ refectoire:{name:'Réfectoire',w:480,wall:'#e6cf9a',plats:[[120,136,64],[240,136,64],[360,136,64]],doors:[D(40,'cour',542,'Cour')],signs:[[300,'MENU DU JOUR ▸']],base:0,lunch:2},
+};
+function roomPlats(id){
+ const p=R[id].plats.slice();
+ if(id==='horti'&&prog.plante) p.push([140,128,24],[140,100,24],[140,72,24],[140,44,24],[164,44,180]);
+ return p;
+}
+
+/* ================== RENDU ================== */
+const cv=$('#c'),ctx=cv.getContext('2d');
+function resize(){
+ const vw=innerWidth,vh=innerHeight,sc=Math.min(vw/W,vh/H),dpr=window.devicePixelRatio||1;
+ cv.style.width=W*sc+'px';cv.style.height=H*sc+'px';cv.style.left=(vw-W*sc)/2+'px';cv.style.top=(vh-H*sc)/2+'px';
+ cv.width=Math.round(W*sc*dpr);cv.height=Math.round(H*sc*dpr);
+ ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);ctx.imageSmoothingEnabled=false;
+}
+addEventListener('resize',resize);resize();
+const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h);};
+function text(t,x,y,c,size,align){ctx.font=`bold ${size||7}px monospace`;ctx.textAlign=align||'center';ctx.textBaseline='top';ctx.fillStyle='#000';ctx.fillText(t,x+.6,y+.6);ctx.fillStyle=c||'#fff';ctx.fillText(t,x,y);}
+
+// personnage 10x16 ; o = {skin,hair,shirt,pants,long,bald,glasses,tie}
+function person(x,y,o,dir,t,extra){
+ extra=extra||{};x=Math.round(x);y=Math.round(y);
+ const step=extra.still?0:Math.floor(t/8)%2;
+ if(extra.alpha!=null)ctx.globalAlpha=extra.alpha;
+ if(extra.lying){ // allongé
+   rect(x-3,y+11,16,5,o.shirt);rect(x+13,y+10,5,6,o.skin);rect(x+13,y+9,5,2,o.hair);rect(x-6,y+12,4,4,o.pants);
+   ctx.globalAlpha=1;return;
+ }
+ rect(x+2,y+12,2,4,o.pants);rect(x+6,y+12,2,4,o.pants);
+ if(step){rect(x+1,y+14,2,2,o.pants);rect(x+7,y+13,2,3,o.pants);}
+ rect(x+1,y+6,8,7,o.shirt);
+ if(o.tie)rect(x+4,y+7,2,4,o.tie);
+ rect(x+(dir>0?8:0),y+7+(step?1:0),2,4,o.skin);
+ rect(x+2,y,6,6,o.skin);
+ if(!o.bald){rect(x+2,y,6,2,o.hair);rect(x+(dir>0?2:7),y+1,1,3,o.hair);if(o.long)rect(x+(dir>0?1:7),y+1,2,6,o.hair);}
+ else{rect(x+3,y,2,1,'#fff');}
+ rect(x+(dir>0?6:3),y+2,1,1,'#111');
+ if(o.glasses){rect(x+(dir>0?5:2),y+2,3,1,'#222');}
+ if(o.mask)rect(x+2,y+1,6,2,o.mask);
+ ctx.globalAlpha=1;
+}
+function ghost(x,y,t){
+ ctx.globalAlpha=.75;const b=Math.sin(t/10)*2;
+ rect(x,y+6+b,14,12,'#dfe8ff');for(let i=0;i<4;i++)rect(x+i*4,y+18+b+(i%2),3,2,'#dfe8ff');
+ rect(x+2,y+b,10,8,'#f3d9c0');rect(x+4,y+b,3,1,'#fff');rect(x+5,y+1+b,1,1,'#fff');
+ rect(x+4,y+3+b,1,1,'#000');rect(x+9,y+3+b,1,1,'#000');rect(x+5,y+6+b,4,1,'#000');
+ ctx.globalAlpha=1;
+ if(Math.floor(t/20)%3===0){rect(x+5,y-2+b,1,1,'#fff');rect(x+3,y-1+b,1,1,'#fff');}
+}
+
+/* ================== PNJ ================== */
+const C={
+ cef:{skin:'#e9bf98',hair:'#2a2a2a',shirt:'#5d6470',pants:'#2a2d36',tie:'#8b1e1e'},
+ lr:{skin:'#c7905f',hair:'#121212',shirt:'#2c8c8c',pants:'#2a2a3a',glasses:1},
+ bou:{skin:'#f0c9a6',hair:'#8a8a8a',shirt:'#f2f2f2',pants:'#1f2c55',tie:'#263782',glasses:1},
+ yan:{skin:'#d7a17a',hair:'#141414',shirt:'#7ec8ef',pants:'#f4f4f4'},
+ fariz:{skin:'#c99467',hair:'#1a1008',shirt:'#e85d3a',pants:'#3b3b6b'},
+ nail:{skin:'#b98058',hair:'#0f0a05',shirt:'#3a3a3a',pants:'#3b4f7a'},
+ said:{skin:'#a8714a',hair:'#101010',shirt:'#c8a22e',pants:'#4a3a2a'},
+ max:{skin:'#f0c8a0',hair:'#5a3a1a',shirt:'#3f9e4a',pants:'#2b2b2b'},
+ taig:{skin:'#efd0b0',hair:'#b07a3a',shirt:'#7fa7d8',pants:'#3a3a4a'},
+ gab:{skin:'#eec39a',hair:'#2a1a0a',shirt:'#e0609a',pants:'#2a3050',glasses:1},
+ omer:{skin:'#c99a6a',hair:'#101010',shirt:'#8a6a4a',pants:'#3a3a3a'},
+};
+// NPC visibles par salle
+function npcs(room){
+ const L=[],m=G.gm;
+ if(room==='vie'){L.push({id:'cef',name:'M. Cefalielo',x:160,c:C.cef,dir:-1});L.push({id:'cafe',name:'Café',x:250,obj:'cafe'});}
+ if(room==='perm')L.push({id:'lr',name:'M. Louise Rose',x:380,c:C.lr,dir:-1});
+ if(room==='gestion')L.push({id:'bou',name:'M. Boussat',x:200,c:C.bou,dir:-1});
+ if(room==='ulis')L.push({id:'gab',name:'Gabryel',x:200,c:C.gab,dir:-1});
+ if(room==='cour'&&m<715&&!G.f.omer)L.push({id:'omer',name:'Omer',x:360,c:C.omer,dir:-1});
+ if(room==='couloir2'&&!prog.done.maxens)L.push({id:'max',name:'Maxens',x:300,y:20,c:C.max,dir:-1,ceil:1,range:26});
+ if(room==='cuisine')L.push({id:'four',name:'Plaque',x:200,obj:'four'});
+ if(room==='refectoire')L.push({id:'menu',name:'Affiche',x:410,obj:'affiche'});
+ if(room==='horti'&&!prog.plante)L.push({id:'pot',name:'Bac vide',x:150,obj:'pot'});
+ if(room==='horti'&&prog.plante&&!prog.done.yanis)L.push({id:'yan',name:'???',x:290,y:28,c:C.yan,dir:-1});
+ if(room==='couloir1'&&G.f.taig===2)L.push({id:'taig',name:'Taïg',x:250,c:C.taig,lying:1});
+ return L;
+}
+const ITEMS=[{id:'registre',room:'artsRDC',x:298,y:60,label:'Registre d\'appel',col:'#3a6ad8'},{id:'cd',room:'arts1',x:113,y:36,label:'CD de Dalida',col:'#e0e0ff'}];
+
+/* ================== ÉTAT ================== */
+let G=null,P=null,ents=[],bosses=[],shots=[],waves=[],ghostE=null,banner=null,paused=true,tick=0,spawnT=0,lastPer=null,saveT=0;
+const aed=()=>aedList()[G.aed]||AEDS[0];
+const maxHp=()=>4+(aed().hp||0)+prog.bonusHp;
+
+function newDay(i){
+ G={aed:i,gm:450,hp:0,room:'portail',x:30,code:String(ri(1000,9999)),taigT:ri(600,950),fightT:ri(810,980),omerNeed:ri(0,3),f:{},perm:0,cafes:0,lastCafe:-999,quests:[]};
+ G.hp=maxHp();
+}
+function startPlay(fresh){
+ $('#menu').style.display='none';$('#ctl').style.display='block';
+ enterRoom(G.room,G.x);
+ paused=false;lastPer=period(G.gm)[2];
+ if(fresh)say([['M. Cefalielo',`Bonjour ${aed().n} ! Ta mission : tenir jusqu'à 17h30.`],['M. Cefalielo','🎵 Le sifflet calme les élèves agités et les envoie en perm. ⇧ sert à parler, ramasser et passer les portes.'],['M. Cefalielo',"Ta patience (♥) baisse quand un élève te bouscule. Un café à la vie scolaire, ça aide. Et si tu es perdu, passe me voir."]]);
+}
+function enterRoom(id,x){
+ if(G.f.fight===2&&bosses.some(b=>b.hp>0)){G.f.fight=1;G.fightDl=G.gm+15;}
+ G.room=id;P={x:x,y:FLOOR-16,vx:0,vy:0,w:10,h:16,dir:1,onG:1,inv:P?P.inv:0,cool:0,t:0};
+ ents=[];bosses=[];shots=[];waves=[];ghostE=null;
+ const n=wantStudents();for(let i=0;i<n;i++)spawnStudent(true);
+ if(id==='habitat'&&!prog.done.tramier)ghostE={x:330,y:70,t:0};
+ setupBosses();
+ showBanner(R[id].name,90,'#f2c14e');
+}
+function wantStudents(){
+ const r=R[G.room],p=period(G.gm),busy=p[3];
+ if(r.always)return 2+(busy>1?1:0);
+ if(r.lunch)return busy===3&&G.gm>=715&&G.gm<805?r.lunch:0;
+ return Math.floor((r.base||0)*[0.5,1,2,2.5][busy]);
+}
+const SHIRTS=['#d94f4f','#4f7fd9','#e0b030','#5ab36a','#a05ad0','#e07a30','#30b0b0','#888','#e55fa0'];
+const SKINS=['#f1c9a5','#d9a37a','#b07a50','#8a5a3a','#efd3b8'];
+const HAIRS=['#1a1008','#3a2615','#7a4a1c','#c9a050','#101010'];
+function spawnStudent(anywhere){
+ const r=R[G.room];let x=anywhere?rnd(60,r.w-40):(Math.random()<.5?4:r.w-14);
+ if(anywhere&&Math.abs(x-P.x)<70)x=(x+140)%(r.w-40)+20;
+ ents.push({x,y:FLOOR-16,dir:Math.random()<.5?-1:1,sp:rnd(.4,.9),frz:0,gone:0,t:ri(0,99),c:{skin:pick(SKINS),hair:pick(HAIRS),shirt:pick(SHIRTS),pants:pick(['#2b2b44','#333','#3b4f7a','#4a3a2a']),long:Math.random()<.4}});
+}
+function setupBosses(){
+ const m=G.gm;
+ if(G.room==='refectoire'&&m>=715&&m<805&&!G.f.fariz){
+   bosses.push(mkBoss('Fariz',C.fariz,330,6,'fariz'));showBanner('Fariz bombarde tout le monde de frites !',150,'#ff8a5a');
+ }
+ if(G.room==='cour'&&G.f.fight===1){
+   G.f.fight=2;bosses.push(mkBoss('Naïl',C.nail,280,4,'nail'),mkBoss('Saïd',C.said,360,4,'said'));
+   showBanner('Naïl et Saïd se battent ! Siffle-les !',150,'#ff8a5a');
+ }
+}
+const mkBoss=(n,c,x,hp,kind)=>({n,c,x,y:FLOOR-16,hp,max:hp,kind,dir:-1,t:0,hit:0,cd:ri(40,90),vx:0});
+
+/* ================== CONTRÔLES ================== */
+const K={l:0,r:0,a:0,b:0,u:0},KP={};
+const press=k=>{if(!K[k])KP[k]=1;K[k]=1;};
+const pad=$('#pad');
+function padFrom(e){const r=pad.getBoundingClientRect(),left=e.clientX<r.left+r.width/2;K.l=left?1:0;K.r=left?0:1;pad.children[0].classList.toggle('on',left);pad.children[1].classList.toggle('on',!left);}
+pad.addEventListener('pointerdown',e=>{e.preventDefault();pad.setPointerCapture(e.pointerId);padFrom(e);});
+pad.addEventListener('pointermove',e=>{if(K.l||K.r)padFrom(e);});
+['pointerup','pointercancel'].forEach(t=>pad.addEventListener(t,()=>{K.l=K.r=0;pad.children[0].classList.remove('on');pad.children[1].classList.remove('on');}));
+document.querySelectorAll('.btn').forEach(el=>{const k=el.dataset.k;
+ el.addEventListener('pointerdown',e=>{e.preventDefault();press(k);el.classList.add('on');});
+ ['pointerup','pointercancel','pointerleave'].forEach(t=>el.addEventListener(t,()=>{K[k]=0;el.classList.remove('on');}));});
+const KEYS={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',' ':'a',z:'a',w:'a',x:'b',c:'b'};
+addEventListener('keydown',e=>{const k=KEYS[e.key];if(k){e.preventDefault();if(dlgOpen()&&dlg.dataset.mode==='say'&&(k==='a'||k==='u')){nextLine();return;}press(k);}});
+addEventListener('keyup',e=>{const k=KEYS[e.key];if(k)K[k]=0;});
+
+/* ================== DIALOGUES ================== */
+const dlg=$('#dlg'),dWho=$('#dwho'),dTxt=$('#dtxt'),dCh=$('#dch'),dNext=$('#dnext');
+let dQ=[],dCb=null;
+const dlgOpen=()=>dlg.style.display==='block';
+function say(lines,cb){paused=true;dQ=lines.slice();dCb=cb||null;nextLine();}
+function nextLine(){
+ if(!dQ.length){dlg.style.display='none';paused=false;clearKeys();const f=dCb;dCb=null;if(f)f();return;}
+ const l=dQ.shift(),[who,t]=Array.isArray(l)?l:['',l];
+ dWho.textContent=who;dTxt.textContent=t;dCh.innerHTML='';dNext.style.display='block';dlg.dataset.mode='say';dlg.style.display='block';
+}
+dlg.addEventListener('pointerdown',e=>{if(dlg.dataset.mode==='say'){e.preventDefault();nextLine();}});
+function choose(who,q,opts,cb){
+ paused=true;dWho.textContent=who;dTxt.textContent=q;dCh.innerHTML='';dNext.style.display='none';dlg.dataset.mode='choose';dlg.style.display='block';
+ opts.forEach((o,i)=>{const b=document.createElement('button');b.textContent=o;
+   b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();dlg.style.display='none';paused=false;clearKeys();cb(i);});dCh.appendChild(b);});
+}
+function clearKeys(){for(const k in K)K[k]=0;for(const k in KP)delete KP[k];document.querySelectorAll('.on').forEach(e=>e.classList.remove('on'));}
+function showBanner(t,dur,col){banner={t,dur:dur||120,col:col||'#fff'};}
+function quest(id){
+ if(!G.quests.includes(id))G.quests.push(id);
+ const first=!prog.done[id];prog.done[id]=1;save();
+ const q=QUESTS.find(q=>q[0]===id);
+ showBanner((first?'★ Nouvelle énigme : ':'✓ ')+q[1],170,'#7CFC9A');
+}
+function egg(id){if(!prog.eggs[id]){prog.eggs[id]=1;save();const e=EGGS.find(e=>e[0]===id);setTimeout(()=>showBanner('🥚 Secret : '+e[1],200,'#ffd166'),600);}}
+function hurt(n,msg){
+ if(G.over||(P.inv>0&&!msg))return;
+ G.hp-=n;P.inv=Math.round(80*(aed().inv||1));if(msg)showBanner(msg,170,'#ff7a7a');
+ if(G.hp<=0)endDay(false);
+}
+
+/* ================== INTERACTIONS ================== */
+function talk(n){
+ const a=aed();
+ switch(n.id){
+ case 'cef':say([['M. Cefalielo',hint()]]);break;
+ case 'cafe':{
+   const wait=45-(G.gm-G.lastCafe);
+   if(wait>0){say([['Machine à café',`La machine chauffe encore… (${Math.ceil(wait)} min)`]]);break;}
+   G.lastCafe=G.gm;G.cafes++;const gain=(a.cafe||1)*2;G.hp=Math.min(maxHp(),G.hp+gain);
+   say([['Machine à café',`Glou glou… +${gain} ♥ de patience.`+(G.cafes>=3?' Tu commences à trembler un peu.':'')]]);
+   if(G.cafes>=5)egg('cafe5');break;}
+ case 'lr':
+   if(prog.done.registre)say([['M. Louise Rose',pick(['Merci encore pour le registre. Je l\'ai attaché à mon poignet.','La perm est calme aujourd\'hui… presque.','Tu as vu Yanis traîner vers le portail ?'])]]);
+   else if(prog.items.registre)say([['M. Louise Rose','Mon registre d\'appel ! Tu me sauves la vie.'],['M. Louise Rose','Tiens, prends ma réserve de patience. (+1 ♥ max, pour toujours)']],()=>{prog.bonusHp=1;G.hp=maxHp();quest('registre');});
+   else say([['M. Louise Rose','J\'ai perdu mon registre d\'appel… Je l\'ai posé quelque part au bâtiment Arts. En hauteur, je crois.']]);
+   break;
+ case 'bou':
+   if(prog.items.cleArts){say([['M. Boussat',pick(['Le trousseau, tu me le rends en fin de journée hein.','J\'ai recompté les ramettes. Il en manque une. Je te surveille.','Une facture, ça ne se perd pas. Ça se classe.'])]]);break;}
+   say([['M. Boussat','Le trousseau du bâtiment Arts ? Il faut le mériter.'],['M. Boussat','Énigme de gestionnaire !']],()=>riddle());break;
+ case 'gab':gab();break;
+ case 'omer':omer();break;
+ case 'max':
+   if(prog.items.crepe)say([['Maxens','UNE CRÊPE ?! Spider-Max descend !'],['','Maxens se laisse glisser le long d\'un fil imaginaire et atterrit… à peu près.'],['Maxens','En échange, j\'ai trouvé ça dans l\'atelier Habitat. Y avait un fantôme qui le cherchait. Hihi.'],['','Tu récupères un vieux mètre ruban.']],()=>{prog.items.crepe=0;prog.items.metre=1;quest('maxens');});
+   else say([['Maxens','Je suis Spider-Max ! Je reste au plafond, je surveille le collège.'],['Maxens','Je descends que pour une crêpe. Une vraie, faite en SEGPA.']]);
+   break;
+ case 'four':cuisine();break;
+ case 'affiche':say([['Affiche du réfectoire','« Recette des crêpes SEGPA : je commence en poudre blanche, on me casse ensuite, puis on me verse tout blanc, et je finis par fondre dans la poêle. »']]);break;
+ case 'pot':
+   if(prog.items.graine)say([['','Tu plantes les graines de M. Tramier et tu arroses.'],['','…'],['','La plante pousse à une vitesse absolument pas réglementaire jusqu\'au toit de la serre !']],()=>{prog.plante=1;prog.items.graine=0;save();});
+   else say([['','Un bac de terre vide. Il manque quelque chose à planter.']]);break;
+ case 'yan':
+   say([['Yanis','Chut ! Je me cache ici depuis la rentrée. J\'attends qu\'on me reprenne comme surveillant.'],['Yanis','Tu crois qu\'ils voudraient bien ? Je ferais le portail, la cour, tout. Sauf les jours de match de l\'OM.'],['Yanis','ALLEZ L\'OM ! … Pardon. Merci de m\'avoir trouvé. La prochaine journée, c\'est moi qui viens bosser !']],()=>{quest('yanis');egg('yanis');});
+   break;
+ }
+}
+function hint(){
+ const I=prog.items,d=prog.done;
+ if(!I.cleArts)return 'M. Boussat, à la gestion au 1er étage, garde le trousseau du bâtiment Arts. Il adore les énigmes.';
+ if(!d.registre&&!I.registre)return 'M. Louise Rose a perdu son registre d\'appel au bâtiment Arts. Il est en perm.';
+ if(!I.cd&&!d.gabryel)return 'Il paraît que le CD préféré de Gabryel traîne en salle de musique, à l\'étage du bâtiment Arts.';
+ if(!prog.segpa)return 'L\'aile SEGPA est fermée par un digicode. Gabryel, en ULIS, sait toujours tout. Même les codes.';
+ if(!d.crepe&&!I.metre&&!d.maxens)return 'Ça sent bon du côté de l\'atelier Cuisine. L\'affiche du réfectoire donne la recette.';
+ if(!d.maxens)return 'Quelqu\'un s\'est collé au plafond du 2e étage. Il réclame une crêpe.';
+ if(!d.tramier)return 'Des bruits bizarres dans l\'atelier Habitat… Un fantôme chauve qui cherche son mètre ruban, paraît-il.';
+ if(!prog.plante)return 'Les graines de M. Tramier pousseraient bien en Horticulture.';
+ if(!d.yanis)return 'Quelqu\'un se cache tout en haut de la serre…';
+ const left=QUESTS.filter(q=>!d[q[0]]);
+ if(left.length)return 'Tu n\'as pas encore réussi : '+left.map(q=>q[1]).join(', ')+'. Certaines n\'arrivent qu\'à certaines heures !';
+ return 'Tu as tout fait ! Il reste peut-être quelques secrets… (regarde les trophées)';
+}
+function riddle(){
+ const Q=[
+  ['Le collège a 120 ramettes. 3 classes en utilisent 8 par semaine chacune. Dans combien de semaines n\'y a-t-il plus de papier ?',['4','5','6','8'],1],
+  ['Un repas coûte 4 €. 25 élèves mangent 4 jours par semaine. Combien encaisse la cantine par semaine ?',['100 €','400 €','250 €','1 000 €'],1],
+  ['Je compte 3 stylos perdus par jour d\'école, mais aucun le mercredi après-midi. Combien en 2 semaines (5 jours d\'école chacune) ?',['15','30','24','42'],1],
+ ];
+ const q=pick(Q);
+ choose('M. Boussat',q[0],q[1],i=>{
+   if(i===q[2])say([['M. Boussat','Exact. Vous avez l\'esprit d\'un gestionnaire.'],['','Tu obtiens la clé du bâtiment Arts !']],()=>{prog.items.cleArts=1;quest('boussat');});
+   else say([['M. Boussat','Faux. Revenez avec un tableur.']]);
+ });
+}
+const GOSSIP=['Fariz a caché des frites dans sa trousse. Encore.','Naïl a dit que Saïd a dit que… bref, ça va taper aujourd\'hui.','Maxens a encore escaladé les casiers du 2e étage.','Il y a un fantôme chauve dans l\'atelier Habitat. C\'est Maxens qui l\'a dit.','J\'ai vu Yanis avec son écharpe de l\'OM près de la serre !','M. Boussat compte les ramettes de papier la nuit.','Omer, il est gentil. Il faut lui parler avec des dessins.','M. Cefalielo a bu quatre cafés avant 9h.'];
+function gab(){
+ const a=aed();
+ if(prog.segpa){say([['Gabryel','Je te balance un truc : '+pick(GOSSIP)]]);return;}
+ if(prog.items.cd||a.gab){
+   const L=[];
+   if(prog.items.cd&&!prog.done.gabryel)L.push(['Gabryel','MON CD DE DALIDA !!! Tu es la meilleure personne du collège.'],['','Gabryel se met à chanter. Très fort. Très faux.']);
+   else if(a.gab)L.push(['Gabryel',`Ah, ${a.n} ! Toi je te dis tout.`]);
+   L.push(['Gabryel',`Le code de l'aile SEGPA aujourd'hui, c'est ${G.code}. Je l'ai vu par-dessus l'épaule du prof.`],['Gabryel','Et aussi : '+pick(GOSSIP)]);
+   say(L,()=>{G.f.code=1;if(prog.items.cd&&!prog.done.gabryel)egg('dalida');quest('gabryel');});
+ }else say([['Gabryel','Je dis rien… sauf si tu me retrouves mon CD de Dalida. Je l\'ai prêté à la salle de musique.'],['Gabryel','Bon, je te dis quand même un truc : '+pick(GOSSIP)]]);
+}
+const OMER=[
+ ['Omer se tient le ventre et fait semblant de manger avec une fourchette.',0,'Il a faim'],
+ ['Omer se dandine d\'un pied sur l\'autre, l\'air très pressé.',1,'Il cherche les toilettes'],
+ ['Omer montre son genou écorché et grimace.',2,'Il s\'est fait mal'],
+ ['Omer fait « vroum vroum » et montre sa montre.',3,'Il a peur de rater son bus'],
+];
+const PICTOS=['🍽️ Cantine','🚻 Toilettes','➕ Infirmerie','🚌 Bus'];
+function omer(){
+ const o=OMER[G.omerNeed],a=aed();
+ const intro=[['Omer','Salam ! Euh… monsieur… madame…'],['',o[0]+(a.omer?` (${a.n} traduit : « ${o[2]}. »)`:'')]];
+ say(intro,()=>{
+   const order=shuffle([0,1,2,3]);
+   choose('Montre-lui un pictogramme','Où faut-il l\'emmener ?',order.map(i=>PICTOS[i]),k=>{
+     if(order[k]===o[1])say([['Omer','Tashakor ! (Merci !)'],['','Omer te fait un grand sourire et file au bon endroit.']],()=>{G.f.omer=1;quest('omer');});
+     else say([['','Omer rit et secoue la tête. Ce n\'est pas ça. Essaie encore !']]);
+   });
+ });
+}
+function cuisine(){
+ if(prog.items.crepe){say([['','Tu as déjà une crêpe toute chaude dans ta poche. (Ne demande pas.)']]);return;}
+ if(prog.done.maxens&&prog.done.crepe){say([['','Les plaques sont froides. Tu as déjà fait la crêpe parfaite.']]);return;}
+ const ING=['Farine','Œufs','Lait','Beurre'],FAIL=['La pâte colle au plafond.','Ça fait une omelette au lait…','Le beurre a brûlé, ça sent jusqu\'au CDI.','La crêpe s\'est envolée par la fenêtre.'];
+ let step=0;
+ const go=()=>{const opts=shuffle(ING);choose('Atelier Cuisine',`Étape ${step+1}/4 : quel ingrédient maintenant ?`,opts,i=>{
+   if(opts[i]===ING[step]){step++;if(step===4)say([['','Une crêpe parfaite ! Dorée, légère. Tu la gardes au chaud.']],()=>{prog.items.crepe=1;quest('crepe');});else go();}
+   else say([['',pick(FAIL)+' On recommence.']]);
+ });};
+ go();
+}
+function taigEvent(){
+ const steps=[
+  ['Taïg est tombé et ses bras et jambes se contractent. Que fais-tu d\'abord ?',['Le tenir fermement pour arrêter les secousses','Écarter ce qui peut le blesser et protéger sa tête','Lui mettre quelque chose dans la bouche','Lui jeter de l\'eau au visage'],1,'Non : pendant une crise, on ne retient pas la personne et on ne met rien dans sa bouche. On la protège des chocs.'],
+  ['Ensuite ?',['Regarder l\'heure pour chronométrer la crise','Le relever pour qu\'il marche','Partir chercher de l\'aide en le laissant seul','Laisser les élèves filmer'],0,'Non : on reste avec lui, et on note l\'heure de début. La durée est une info importante.'],
+  ['La crise s\'arrête. Taïg respire, mais il est très fatigué. Que fais-tu ?',['Le renvoyer en cours','Lui donner à boire tout de suite','Le mettre en PLS, rester avec lui et prévenir l\'infirmerie','Le laisser seul se reposer'],2,'Pas tout à fait : on le met sur le côté (PLS), on reste avec lui et on prévient l\'infirmerie / la vie scolaire.'],
+ ];
+ let s=0;
+ const go=()=>{const st=steps[s];choose('Premiers secours',st[0],st[1],i=>{
+   if(i===st[2]){s++;if(s<steps.length)go();else say([['','Bon réflexe. L\'infirmière arrive et prend le relais. Taïg te fait un petit signe de la main.'],['','À retenir : si une crise dure plus de 5 minutes ou se répète, on appelle le 15.']],()=>{G.f.taig=3;quest('taig');});}
+   else say([['',st[3]]],go);
+ });};
+ say([['📻 Talkie','Couloir du 1er étage. Les élèves s\'écartent autour de Taïg.']],go);
+}
+function digicode(door){
+ paused=true;let v='';
+ dWho.textContent='Digicode – Aile SEGPA';dCh.innerHTML='';dNext.style.display='none';dlg.dataset.mode='code';dlg.style.display='block';
+ const show=()=>dTxt.textContent='Code : '+(v+'____').slice(0,4);show();
+ const kp=document.createElement('div');kp.id='keypad';
+ ['1','2','3','4','5','6','7','8','9','0','⌫','✕','OK'].forEach(k=>{const b=document.createElement('button');b.textContent=k;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();
+   if(k==='⌫')v=v.slice(0,-1);else if(k==='✕'){dlg.style.display='none';paused=false;clearKeys();return;}
+   else if(k==='OK'){dlg.style.display='none';paused=false;clearKeys();
+     if(v===G.code){prog.segpa=1;quest('segpa');enterRoom(door.to,door.tx);}
+     else say([['Digicode','BIP BIP. Code faux.'+(G.f.code?'':' Quelqu\'un en ULIS le connaît sûrement.')]]);return;}
+   else if(v.length<4)v+=k;show();});kp.appendChild(b);});
+ dCh.appendChild(kp);
+}
+function useDoor(d){
+ if(d.lock&&!prog.items[d.lock]){say([['','C\'est fermé à clé. Il faut le trousseau du bâtiment Arts.']]);return;}
+ if(d.code&&!prog.segpa){digicode(d);return;}
+ enterRoom(d.to,d.tx);
+}
+function interactTarget(){
+ const cx=P.x+5;
+ for(const n of npcs(G.room)){const nx=n.x+5,ny=n.y!=null?n.y:FLOOR-16;
+   if(Math.abs(nx-cx)<(n.range||16)&&(n.ceil||n.lying||Math.abs(ny-P.y)<20))return {t:'npc',n};}
+ if(ghostE&&Math.hypot(ghostE.x+7-cx,ghostE.y+10-P.y-8)<42)return {t:'ghost'};
+ for(const d of R[G.room].doors)if(Math.abs(d.x+8-cx)<12&&P.y>FLOOR-30)return {t:'door',d};
+ return null;
+}
+function doInteract(){
+ const it=interactTarget();if(!it)return;
+ if(it.t==='npc')talk(it.n);
+ else if(it.t==='door')useDoor(it.d);
+ else if(it.t==='ghost'){
+   if(prog.items.metre)say([['M. Tramier (fantôme)','Mon mètre ruban ! Tu l\'as retrouvé !'],['M. Tramier (fantôme)','1 mètre 20, pile. Je peux enfin profiter de ma retraite tranquille.'],['M. Tramier (fantôme)','Tiens, des graines de ma dernière classe. Plante-les en Horticulture. Et révise tes angles droits.']],()=>{prog.items.metre=0;prog.items.graine=1;ghostE=null;quest('tramier');});
+   else say([['M. Tramier (fantôme)','Bouuuh… Qui a pris mon mètre ruban ?! Personne ne sort d\'ici sans avoir mesuré une étagère !']]);
+ }
+}
+
+/* ================== BOUCLE ================== */
+function plats(){return roomPlats(G.room);}
+function update(){
+ tick++;
+ if(G.over)return;
+ if(banner&&--banner.dur<=0)banner=null;
+ if(paused)return;
+ const a=aed(),r=R[G.room];
+ // temps
+ G.gm+=MIN_PER_FRAME;
+ const per=period(G.gm);
+ if(per[2]!==lastPer){lastPer=per[2];if(per[3]>=2)showBanner('🔔 DRIIING ! '+per[2],120,'#ffd166');else showBanner('🔔 '+per[2]+' – les élèves rentrent en cours',110,'#9ad0ff');}
+ if(G.gm>=DAY_END){endDay(true);return;}
+ // événements talkie
+ const alertT=25*(a.alert||1);
+ if(!G.f.taig&&G.gm>=G.taigT){G.f.taig=1;G.taigDl=G.gm+alertT;showBanner('📻 Taïg fait un malaise au 1er étage ! Vite !',220,'#ff7a7a');}
+ if(G.f.taig===1){if(G.room==='couloir1'){G.f.taig=2;taigEvent();return;}else if(G.gm>G.taigDl){G.f.taig=4;hurt(1,'📻 Taïg a été pris en charge sans toi… (-1 ♥)');}}
+ if(!G.f.fight&&G.gm>=G.fightT){G.f.fight=1;G.fightDl=G.gm+alertT;showBanner('📻 Bagarre dans la cour ! Naïl contre Saïd !',220,'#ff7a7a');if(G.room==='cour')setupBosses();}
+ if(G.f.fight===1&&G.gm>G.fightDl&&G.room!=='cour'){G.f.fight=4;hurt(1,'📻 La bagarre a été séparée sans toi… (-1 ♥)');}
+ // joueur
+ const sp=1.25*(a.spd||1);
+ P.vx=K.l?-sp:K.r?sp:0;if(K.l)P.dir=-1;if(K.r)P.dir=1;
+ if(KP.a&&P.onG){P.vy=-4.6*(a.jump||1);P.onG=0;}
+ if(!K.a&&P.vy<-2)P.vy=-2;
+ P.vy=Math.min(P.vy+.25,6);
+ P.x+=P.vx;
+ if(P.x<0){if(r.left){const L=R[r.left];enterRoom(r.left,L.w-16);return;}P.x=0;}
+ if(P.x>r.w-P.w){if(r.right){enterRoom(r.right,6);return;}P.x=r.w-P.w;}
+ const ob=P.y+P.h;P.y+=P.vy;P.onG=0;
+ if(P.y+P.h>=FLOOR){P.y=FLOOR-P.h;P.vy=0;P.onG=1;}
+ else if(P.vy>=0)for(const p of plats())if(ob<=p[1]+.01&&P.y+P.h>=p[1]&&P.x+P.w>p[0]&&P.x<p[0]+p[2]){P.y=p[1]-P.h;P.vy=0;P.onG=1;break;}
+ if(P.vx||!P.onG)P.t++;
+ if(P.inv>0)P.inv--;
+ if(P.cool>0)P.cool--;
+ if(KP.b&&P.cool<=0){P.cool=24;waves.push({x:P.x+(P.dir>0?10:-4),y:P.y+4,dir:P.dir,d:0,max:70*(a.range||1)});}
+ if(KP.u)doInteract();
+ for(const k in KP)delete KP[k];
+ if(paused)return;
+ // sifflet
+ for(const w of waves){w.x+=w.dir*3.5;w.d+=3.5;
+   for(const e of ents)if(!e.frz&&!e.gone&&Math.abs(e.x+5-w.x)<8&&Math.abs(e.y-w.y)<14){e.frz=Math.round(110*(a.freeze||1));w.d=999;}
+   for(const b of bosses)if(b.hp>0&&b.hit<=0&&Math.abs(b.x+5-w.x)<9&&Math.abs(b.y-w.y)<14){b.hp--;b.hit=18;b.vx=w.dir*2;w.d=999;if(b.hp<=0)bossDown(b);}
+ }
+ waves=waves.filter(w=>w.d<w.max);
+ // élèves
+ for(const e of ents){e.t++;
+   if(e.gone){e.gone++;e.x+=e.dir*1.4;continue;}
+   if(e.frz){e.frz--;if(e.frz<=0){e.gone=1;G.perm++;if(G.perm>=30)egg('perm30');e.dir=e.x<r.w/2?-1:1;}continue;}
+   if(Math.random()<.008)e.dir*=-1;
+   e.x+=e.dir*e.sp*(period(G.gm)[3]>=2?1.4:1);
+   if(e.x<2){e.x=2;e.dir=1;}if(e.x>r.w-12){e.x=r.w-12;e.dir=-1;}
+   if(P.inv<=0&&Math.abs(e.x-P.x)<9&&Math.abs(e.y-P.y)<14){hurt(1);P.vy=-2.5;P.x+=(P.x<e.x?-10:10);}
+ }
+ ents=ents.filter(e=>e.gone<90&&e.x>-20&&e.x<r.w+20);
+ if(++spawnT>200){spawnT=0;if(ents.filter(e=>!e.gone).length<wantStudents())spawnStudent(false);}
+ // boss
+ for(const b of bosses){b.t++;if(b.hit>0)b.hit--;if(b.hp<=0){b.x+=b.dir*1.5;continue;}
+   b.x+=b.vx;b.vx*=.85;
+   if(b.kind==='fariz'){
+     b.dir=P.x<b.x?-1:1;b.x+=Math.sin(b.t/40)*.8;b.x=clamp(b.x,120,440);
+     if(--b.cd<=0){b.cd=ri(50,85);const dx=P.x-b.x;shots.push({x:b.x+5,y:b.y+4,vx:clamp(dx/45,-2.6,2.6),vy:-3.2,t:0});}
+   }else{
+     const other=bosses.find(o=>o!==b&&o.hp>0);
+     const tgt=(other&&Math.floor(b.t/120)%2===0)?other.x:P.x;b.dir=tgt<b.x?-1:1;
+     if(Math.abs(tgt-b.x)>10)b.x+=b.dir*(b.kind==='nail'?.9:1.05);
+     b.x=clamp(b.x,10,r.w-20);
+   }
+   if(P.inv<=0&&Math.abs(b.x-P.x)<10&&Math.abs(b.y-P.y)<14){hurt(1);P.vy=-2.5;P.x+=(P.x<b.x?-12:12);}
+ }
+ bosses=bosses.filter(b=>b.hp>0||(b.x>-20&&b.x<r.w+20));
+ for(const s of shots){s.x+=s.vx;s.vy+=.15;s.y+=s.vy;s.t++;
+   if(P.inv<=0&&Math.abs(s.x-P.x-5)<7&&Math.abs(s.y-P.y-8)<9){hurt(1);s.t=999;}}
+ shots=shots.filter(s=>s.t<300&&s.y<FLOOR);
+ // fantôme
+ if(ghostE){ghostE.t++;const tx=P.x-2,ty=P.y-10;ghostE.x+=clamp(tx-ghostE.x,-.45,.45);ghostE.y+=clamp(ty-ghostE.y,-.3,.3)+Math.sin(ghostE.t/15)*.3;
+   if(P.inv<=0&&Math.abs(ghostE.x+7-P.x-5)<9&&Math.abs(ghostE.y+12-P.y-8)<11)hurt(1);}
+ // sauvegarde
+ if(++saveT>300){saveT=0;saveDay();}
+}
+function bossDown(b){
+ if(b.kind==='fariz'){b.dir=1;showBanner('Fariz part en perm en râlant. Il garde une frite pour la route.',170,'#7CFC9A');G.f.fariz=1;quest('fariz');shots=[];}
+ else{b.dir=b.kind==='nail'?-1:1;if(!bosses.some(o=>o!==b&&o.hp>0)){G.f.fight=3;showBanner('Bagarre séparée ! Direction le bureau du CPE.',170,'#7CFC9A');quest('bagarre');}}
+}
+function saveDay(){if(!G)return;G.x=P.x;prog.day=G;save();}
+
+/* ================== DESSIN ================== */
+function draw(){
+ ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+ if(!G||!P||G.over)return;
+ const r=R[G.room],cam=clamp(P.x+5-W/2,0,Math.max(0,r.w-W));
+ ctx.save();ctx.translate(-Math.round(cam),0);
+ // fond
+ if(r.out){
+   const m=G.gm,dusk=clamp((m-960)/90,0,1);
+   rect(cam,0,W,FLOOR,dusk?`rgb(${120-dusk*40},${170-dusk*70},${220-dusk*80})`:'#86c3ee');
+   for(let i=0;i<r.w;i+=90){rect(i+20,40+(i%3)*6,30,8,'#fff');}
+   // bâtiments en fond
+   rect(0,70,r.w,90,'#cfb68e');for(let i=10;i<r.w;i+=36){rect(i,84,18,14,'#6aa0c8');rect(i,112,18,14,'#6aa0c8');}
+   for(let i=60;i<r.w;i+=160){rect(i,110,6,50,'#6b4a2a');ctx.fillStyle='#3f8f3f';ctx.beginPath();ctx.arc(i+3,104,16,0,7);ctx.fill();}
+   if(G.room==='portail'){for(let i=0;i<70;i+=6)rect(250+i,112,2,48,'#333');rect(248,110,74,3,'#333');}
+   rect(0,FLOOR,r.w,H-FLOOR,'#5d5d66');rect(0,FLOOR,r.w,2,'#777');
+ }else{
+   rect(0,0,r.w,FLOOR,r.wall||'#bbb');
+   rect(0,0,r.w,10,'#00000022');
+   for(let i=30;i<r.w;i+=110){rect(i,30,40,34,'#ffffff55');rect(i+2,32,36,30,r.dark?'#223':'#8cc4ec');rect(i+19,32,2,30,'#fff8');}
+   if(G.room.startsWith('couloir'))for(let i=0;i<r.w;i+=14)if((i/14)%9<4)rect(i+60,100,12,60,'#6c7a8a'),rect(i+62,108,8,2,'#4a5664');
+   rect(0,FLOOR-6,r.w,6,'#00000033');
+   rect(0,FLOOR,r.w,H-FLOOR,'#7b6a58');for(let i=0;i<r.w;i+=16)rect(i,FLOOR,1,H-FLOOR,'#6a5a48');
+ }
+ for(const s of r.signs){ctx.font='bold 7px monospace';const w=ctx.measureText(s[1]).width+8;rect(s[0]-w/2,68,w,11,'#fdf6e3');rect(s[0]-w/2,68,w,1,'#999');text(s[1],s[0],70,'#333',7);}
+ // plateformes
+ for(const p of plats()){
+   if(G.room==='horti'&&p[0]===140){rect(p[0]+9,p[1],6,FLOOR-p[1],'#2f7d32');rect(p[0],p[1],p[2],4,'#4caf50');continue;}
+   rect(p[0],p[1],p[2],5,'#8a5a32');rect(p[0],p[1],p[2],1,'#b07a48');rect(p[0]+2,p[1]+5,2,FLOOR-p[1]-5>30?6:FLOOR-p[1]-5,'#6a4424');rect(p[0]+p[2]-4,p[1]+5,2,FLOOR-p[1]-5>30?6:FLOOR-p[1]-5,'#6a4424');
+ }
+ if(G.room==='horti'){rect(120,30,240,4,'#e0f0e0');for(let i=120;i<360;i+=24)rect(i,30,2,130,'#e0f0e088');}
+ // portes
+ for(const d of r.doors){
+   const locked=(d.lock&&!prog.items[d.lock])||(d.code&&!prog.segpa);
+   rect(d.x-1,FLOOR-27,18,27,'#3b2a1a');rect(d.x+1,FLOOR-25,14,25,locked?'#7a3030':'#a0703a');rect(d.x+11,FLOOR-13,2,2,'#ffd166');
+   if(d.code)rect(d.x+17,FLOOR-18,4,6,prog.segpa?'#3c3':'#333');
+   text(d.label,d.x+8,FLOOR-37,'#fff',6);
+ }
+ // objets
+ for(const it of ITEMS)if(it.room===G.room&&!prog.items[it.id]&&!(it.id==='cd'&&prog.done.gabryel)){
+   const bob=Math.sin(tick/12)*1.5;
+   if(it.id==='cd'){ctx.fillStyle='#dfe3ff';ctx.beginPath();ctx.arc(it.x+6,it.y+6+bob,6,0,7);ctx.fill();rect(it.x+5,it.y+5+bob,2,2,'#777');}
+   else{rect(it.x,it.y+bob,12,10,it.col);rect(it.x+1,it.y+1+bob,1,8,'#fff8');}
+   if(Math.abs(P.x+5-it.x-6)<12&&Math.abs(P.y+8-it.y-6)<14){prog.items[it.id]=1;save();showBanner('Tu ramasses : '+it.label,150,'#7CFC9A');if(it.id==='cd')quest('cd');}
+ }
+ // PNJ
+ for(const n of npcs(G.room)){
+   if(n.obj==='cafe'){rect(n.x,FLOOR-30,16,30,'#444');rect(n.x+3,FLOOR-26,10,6,'#9cf');rect(n.x+5,FLOOR-10,6,5,'#fff');text('CAFÉ',n.x+8,FLOOR-40,'#ffd166',6);continue;}
+   if(n.obj==='four'){rect(n.x-10,112,30,16,'#ccc');rect(n.x-6,108,10,4,'#333');rect(n.x+6,108,10,4,'#333');text('PLAQUES',n.x+5,96,'#333',6);continue;}
+   if(n.obj==='affiche'){rect(n.x-6,82,24,30,'#fff');rect(n.x-3,86,18,2,'#c33');for(let i=0;i<5;i++)rect(n.x-3,92+i*4,16,1,'#666');continue;}
+   if(n.obj==='pot'){rect(n.x-4,FLOOR-10,20,10,'#8a4a2a');rect(n.x-4,FLOOR-11,20,2,'#5a3a1a');continue;}
+   const y=n.y!=null?n.y:FLOOR-16;
+   if(n.ceil){rect(n.x+4,0,1,y,'#ddd');}
+   person(n.x,y,n.c,n.dir,tick,{still:1,lying:n.lying});
+   if(!n.lying)text(n.name,n.x+5,y-9,'#ffd166',6);
+ }
+ if(ghostE){ghost(ghostE.x,ghostE.y,ghostE.t);text('M. Tramier',ghostE.x+7,ghostE.y-9,'#cfe0ff',6);}
+ // élèves
+ for(const e of ents){
+   const al=e.gone?Math.max(0,1-e.gone/60):1;
+   person(e.x,e.y,e.c,e.dir,e.t,{alpha:al,still:!!e.frz});
+   if(e.frz)text('!',e.x+5,e.y-8,'#9ad0ff',8);
+   if(e.gone&&e.gone<40)text('→ perm',e.x+5,e.y-9,'#9ad0ff',6);
+ }
+ for(const b of bosses){
+   if(b.hit%4<2)person(b.x,b.y,b.c,b.dir,b.t,{});
+   text(b.n,b.x+5,b.y-9,'#ff9a7a',6);
+ }
+ for(const s of shots){rect(s.x,s.y,2,5,'#f5d142');}
+ // joueur
+ if(!(P.inv>0&&Math.floor(P.inv/4)%2))person(P.x,P.y,aed(),P.dir,P.t,{still:!P.vx&&P.onG});
+ for(const w of waves){ctx.strokeStyle=`rgba(180,220,255,${1-w.d/w.max})`;ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(w.x-w.dir*6,w.y+3,6,w.dir>0?-1:Math.PI-1,w.dir>0?1:Math.PI+1);ctx.stroke();ctx.beginPath();ctx.arc(w.x-w.dir*10,w.y+3,9,w.dir>0?-.8:Math.PI-.8,w.dir>0?.8:Math.PI+.8);ctx.stroke();}
+ // bulle d'action
+ if(!paused){const it=interactTarget();if(it){const bx=P.x+5,by=P.y-12+Math.sin(tick/6);rect(bx-5,by-1,10,9,'#fff');text('⇧',bx,by,'#000',7);}}
+ if(r.dark){ctx.fillStyle='rgba(10,10,30,.35)';ctx.fillRect(cam,0,W,H);}
+ ctx.restore();
+ hud();
+}
+function hud(){
+ const mx=maxHp();
+ for(let i=0;i<mx;i++){const c=i<G.hp?'#ff4d6d':'#3a2a35';const x=6+i*11,y=6;rect(x,y+1,3,3,c);rect(x+4,y+1,3,3,c);rect(x,y+3,7,2,c);rect(x+1,y+5,5,1,c);rect(x+2,y+6,3,1,c);}
+ const p=period(G.gm);
+ rect(W/2-36,3,72,18,'#000a');text(fmt(G.gm),W/2,4,'#fff',9);text(p[2],W/2,13,p[3]>=2?'#ffd166':'#9ad0ff',6);
+ text(aed().n,W-6,4,'#ffd166',7,'right');text('Perm : '+G.perm,W-6,13,'#9ad0ff',6,'right');
+ let ix=W-6;const inv=[['cleArts','🔑'],['registre','📒'],['cd','💿'],['crepe','🥞'],['metre','📏'],['graine','🌱']];
+ ctx.font='8px sans-serif';ctx.textAlign='right';for(const [k,e] of inv)if(prog.items[k]&&!(k==='registre'&&prog.done.registre)&&!(k==='cd'&&prog.done.gabryel)){ctx.fillText(e,ix,22);ix-=11;}
+ for(const b of bosses)if(b.hp>0){const i=bosses.indexOf(b);rect(W/2-40,26+i*7,80,4,'#300');rect(W/2-40,26+i*7,80*b.hp/b.max,4,'#ff7a5a');}
+ if(banner){ctx.font='bold 7px sans-serif';const w=Math.min(W-20,ctx.measureText(banner.t).width+12);rect(W/2-w/2,44,w,13,'#000c');ctx.save();ctx.beginPath();ctx.rect(W/2-w/2,44,w,13);ctx.clip();ctx.textAlign='center';ctx.fillStyle=banner.col;ctx.fillText(banner.t,W/2,47);ctx.restore();}
+}
+
+/* ================== MENUS ================== */
+function portrait(o,s){const c=document.createElement('canvas');c.width=12*s;c.height=18*s;const g=c.getContext('2d');const old=ctx;
+ // petit rendu dédié
+ g.scale(s,s);const R2=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h);};
+ R2(3,13,2,4,o.pants);R2(7,13,2,4,o.pants);R2(2,7,8,7,o.shirt);R2(9,8,2,4,o.skin);R2(3,1,6,6,o.skin);R2(3,1,6,2,o.hair);R2(3,2,1,3,o.hair);if(o.long)R2(2,2,2,6,o.hair);R2(7,3,1,1,'#111');
+ void old;return c;}
+function menuTitle(){
+ $('#ctl').style.display='none';paused=true;
+ const m=$('#menu');m.style.display='flex';
+ const nb=Object.keys(prog.done).length;
+ m.innerHTML=`<div class="box"><h1>CHOUFF</h1><p><b>La Journée au collège Paul Gaulthier</b></p><p>Survis jusqu'à 17h30. Résous les énigmes. Ne craque pas.</p>
+ <div style="margin-top:12px">${prog.day?'<button class="mbtn" id="mCont">▶ Continuer la journée ('+fmt(prog.day.gm)+')</button><br>':''}<button class="mbtn" id="mNew">☀️ Nouvelle journée</button><br><button class="mbtn" id="mTro">🏆 Trophées (${nb}/${QUESTS.length})</button><br><a class="mbtn" href="./" style="text-decoration:none">↩ Retour à Qui est où</a></div>
+ <p style="margin-top:10px;opacity:.6">Journées terminées : ${prog.days}</p></div>`;
+ if(prog.day)$('#mCont').onclick=()=>{goFull();G=prog.day;if(G.aed>=aedList().length)G.aed=0;if(G.f.taig===2){G.f.taig=1;G.taigDl=G.gm+15;}startPlay(false);};
+ $('#mNew').onclick=()=>{goFull();menuSelect();};
+ $('#mTro').onclick=menuTrophies;
+}
+function menuSelect(){
+ const m=$('#menu');const L=aedList();
+ m.innerHTML=`<div class="box"><h1>QUI BOSSE AUJOURD'HUI ?</h1><div class="grid" id="g"></div><button class="mbtn" id="mBack">↩ Retour</button></div>`;
+ const g=$('#g');
+ L.forEach((a,i)=>{const d=document.createElement('div');d.className='card';d.appendChild(portrait(a,3));
+   d.insertAdjacentHTML('beforeend',`<b>${a.n}${a.secret?' ⭐':''}</b><div style="color:#9ad0ff">${a.perk}</div><div style="opacity:.75">${a.d}</div>`);
+   d.onclick=()=>{newDay(i);prog.day=G;save();startPlay(true);};g.appendChild(d);});
+ $('#mBack').onclick=menuTitle;
+}
+function menuTrophies(){
+ const m=$('#menu');
+ m.innerHTML=`<div class="box"><h1>TROPHÉES</h1><p>Énigmes</p><div class="list">${QUESTS.map(q=>`<div>${prog.done[q[0]]?'✅ '+q[1]:'⬜ ???'}</div>`).join('')}</div>
+ <p>Secrets</p><div class="list">${EGGS.map(e=>`<div>${prog.eggs[e[0]]?'🥚 '+e[1]:'⬜ ???'}</div>`).join('')}</div>
+ <button class="mbtn" id="mBack">↩ Retour</button> <button class="mbtn" id="mReset" style="min-width:0;opacity:.6">Tout effacer</button></div>`;
+ $('#mBack').onclick=menuTitle;
+ $('#mReset').onclick=()=>{if(confirmReset()){prog=defProg();save();menuTitle();}};
+}
+let resetArm=0;function confirmReset(){if(Date.now()-resetArm<3000)return true;resetArm=Date.now();$('#mReset').textContent='Toucher encore pour confirmer';return false;}
+function endDay(ok){
+ paused=true;$('#ctl').style.display='none';dlg.style.display='none';
+ const a=aed();prog.days+=ok?1:0;prog.day=null;save();
+ const today=G.quests.map(id=>QUESTS.find(q=>q[0]===id)[1]);
+ const m=$('#menu');m.style.display='flex';
+ m.innerHTML=`<div class="box"><h1>${ok?'17h30 – JOURNÉE TERMINÉE !':'CRAQUAGE À '+fmt(G.gm)}</h1>
+ <p>${ok?`${a.n} a tenu jusqu'au bout. M. Cefalielo te tend un dernier café.`:`${a.n} est parti(e) s'enfermer dans la salle des AED. Ça arrive aux meilleurs.`}</p>
+ <p>Élèves envoyés en perm : <b>${G.perm}</b> · Cafés : <b>${G.cafes}</b></p>
+ <p>Énigmes réussies aujourd'hui : <b>${today.length?today.join(', '):'aucune'}</b></p>
+ <p>Trophées : <b>${Object.keys(prog.done).length}/${QUESTS.length}</b> · Secrets : <b>${Object.keys(prog.eggs).length}/${EGGS.length}</b></p>
+ <button class="mbtn" id="mNew">☀️ Nouvelle journée</button><button class="mbtn" id="mMenu">Menu</button></div>`;
+ $('#mNew').onclick=menuSelect;$('#mMenu').onclick=menuTitle;
+ G.over=1;
+}
+function goFull(){try{const d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen||(()=>{})).call(d);screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&G)saveDay();});
+
+let acc=0,last=performance.now();
+function loop(now){acc+=Math.min(100,now-last);last=now;while(acc>=1000/60){if(G)update();acc-=1000/60;}draw();requestAnimationFrame(loop);}
+menuTitle();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -365,7 +365,7 @@ function render(){
   app.innerHTML = '';
   app.appendChild(el(`
     <header>
-      <h1>👀 Qui est où ?</h1>
+      <h1 id="qeoTitle">👀 Qui est où ?</h1>
       <div class="sub">${SCHEDULE ? 'Planning AED — '+(SCHEDULE.aedList.length)+' AED chargés' : 'Aucun planning chargé'}</div>
     </header>
   `));
@@ -671,6 +671,11 @@ function renderWeek(){
 }
 
 init();
+</script>
+<script>
+/* Accès caché au jeu : 5 touches rapides sur le titre */
+(function(){var n=0,t=0,h=document.getElementById('qeoTitle');if(!h)return;
+h.addEventListener('click',function(){var now=Date.now();n=(now-t<600)?n+1:1;t=now;if(n>=5){n=0;location.href='jeu.html';}});})();
 </script>
 </body>
 </html>
