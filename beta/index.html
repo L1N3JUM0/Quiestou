@@ -259,10 +259,10 @@ function npcs(room){
  for(const e of G.ev){
    if(e.k==='taig'&&e.s===2&&room==='couloir1')L.push({id:'taig',name:'Taïg',x:250,c:C.taig,lying:1});
    if(e.k==='blesse'&&e.s===1&&room===e.room)L.push({id:'blesse',name:'Élève blessé',x:e.x,c:e.c,sit:1,ev:e});
-   if(e.k==='panne'&&e.s===1&&room===e.room)L.push({id:'pc',name:'PC en panne',x:250,obj:'pc',ev:e});
+   if(e.k==='panne'&&e.s===1&&room===e.room)L.push({id:'pc',name:'PC en panne',x:room==='vie'?105:250,obj:'pc',ev:e});
    if(e.k==='yag'&&e.s===1&&e.name&&room===e.room)L.push({id:'yagstu',name:e.name,x:e.x,c:e.c,ev:e,dir:-1});
  }
- if(['vie','secretariat','relais'].includes(room)&&!L.some(n=>n.obj==='pc'))L.push({id:'pcok',name:'PC',x:250,obj:'pcok'});
+ if(['vie','secretariat','relais'].includes(room)&&!L.some(n=>n.obj==='pc'))L.push({id:'pcok',name:'PC',x:room==='vie'?105:250,obj:'pcok'});
  qNpcs(room,L);
  // collègues de service
  for(const id of G.duty){const p=colPos(id);if(p.room===room)L.push({id:'col',col:id,name:byId(id).n,x:p.x,c:byId(id),dir:-1});}
@@ -714,6 +714,9 @@ function useDoor(d){
 }
 function interactTarget(){
  const cx=P.x+5;
+ // bien centré sur une porte : la porte passe avant tout le reste
+ for(const d of R[G.room].doors)if(Math.abs(d.x+8-cx)<6&&P.y>FLOOR-30)return {t:'door',d};
+ if(aed().id==='yanis'){const qt=qTarget();if(qt)return qt;}
  for(const n of npcs(G.room)){const nx=n.x+5,ny=n.y!=null?n.y:FLOOR-16;
    if(Math.abs(nx-cx)<(n.range||16)&&(n.ceil||n.lying||n.sit||Math.abs(ny-P.y)<20))return {t:'npc',n};}
  for(const id in G.rm){const s=G.rm[id];if(s.room===G.room&&Math.abs(s.x+5-cx)<16&&P.y>FLOOR-34)return {t:'npc',n:{id}};}
@@ -880,7 +883,7 @@ const PQ={
 };
 const NAMES=['Enzo','Lina','Rayan','Inès','Noah','Kylian','Sami','Jade','Lucas','Adèle','Hugo','Maëlys','Ilyes','Chloé','Nolan','Yasmine','Théo','Sarah'];
 const MANDATORY=['Marylène','Brad','Fariz','Gabryel'];
-const STICKER_SPOTS=[['cour',120],['cour',260],['cour',470],['cour',600],['hall',60],['hall',350],['couloirRDC',90],['couloirRDC',300],['couloir1',150],['couloir1',280],['couloir2',90],['couloir2',330],['refectoire',200],['refectoire',440],['perm',300],['parking',250],['portail',80],['gym',250],['vie',40],['direction',100],['artsRDC',100],['segpa',100]];
+const STICKER_SPOTS=[['cour',120],['cour',260],['cour',470],['cour',600],['hall',60],['hall',350],['couloirRDC',90],['couloirRDC',300],['couloir1',150],['couloir1',280],['couloir2',90],['couloir2',330],['refectoire',200],['refectoire',440],['perm',300],['parking',250],['portail',80],['gym',250],['vie',175],['direction',100],['artsRDC',100],['segpa',100]];
 const KEVIN_ROOMS=['cour','hall','couloir1','couloir2','couloirRDC','refectoire','perm','portail'];
 const qOn=()=>!!PQ[aed().id];
 const qDone=()=>G.q&&G.q.done;
@@ -921,9 +924,9 @@ function qNpcs(room,L){
  if(id==='julien'&&room==='ulis'&&!q.done)L.push({id:'dadam',name:'Dadam',x:260,c:{skin:'#f1cfb0',hair:'#e0c070',shirt:'#c9a050',pants:'#3a5a9a'},dir:-1});
  if(id==='melvin'&&room==='serveur'&&!q.done)L.push({id:'liberty',name:'Liberty (fantôme)',x:200,c:{skin:'#f1cfb0',hair:'#e8d070',shirt:'#c0392b',pants:'#2a5a2a',glasses:1},dir:-1,ghost:1});
  if(id==='sufian'&&!q.done&&room===q.kroom&&!(G.escort&&G.escort.q==='kevin'))L.push({id:'kevin',name:'Kevin',x:q.kx,c:{skin:'#d9a37a',hair:'#1a1008',shirt:'#333',pants:'#222'},dir:-1});
- if(id==='linda'&&room==='vie'&&G.inv.gateau)L.push({id:'tablegateau',name:'Poser le gâteau',x:200,obj:'table'});
+ if(id==='linda'&&room==='vie'&&G.inv.gateau)L.push({id:'tablegateau',name:'Poser le gâteau',x:292,obj:'table'});
  if(G.f.nicolasT&&!G.f.nicolasDone&&!G.f.nicolasHid&&room==='portail'&&!(G.escort&&G.escort.q==='nicolas'))L.push({id:'nicolas',name:'Nicolas',x:200,c:{skin:'#efc9a8',hair:'#5a3a1a',shirt:'#556b2f',pants:'#2a2a2a'},dir:-1});
- if(id==='milouda'&&room==='vie'&&!q.done)L.push({id:'casier',name:'Casier à code',x:40,obj:'casier'});
+ if(id==='milouda'&&room==='vie'&&!q.done)L.push({id:'casier',name:'Casier à code',x:140,obj:'casier'});
 }
 function qTarget(){
  const id=aed().id,q=G.q;if(!q)return null;const cx=P.x+5;
