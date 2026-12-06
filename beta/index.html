@@ -848,7 +848,7 @@ const BADGES=[['gardien','🧤','Gardien de but','Battre le prof d\'EPS aux pena
  ['nonahon','👻','Jamais croisé Nahon','Finir une journée sans que M. Nahon te voie'],['zero','😇','Zéro soufflante','Finir une journée sans soufflante'],
  ['evac','🚨','Évacuation éclair','Réussir l\'exercice d\'évacuation'],['yagoub','📋','Bras droit','Réussir 2 missions de M. Yagoub dans la journée'],
  ['juste','⚖️','Juste','Finir avec 10 élèves en perm et aucune injustice'],['boussole','🧭','Boussole','Aider 5 élèves perdus dans la journée'],
- ['parleur','🗣️','Beau parleur','Gagner 3 joutes verbales dans la journée'],['viking','🪓','Clan complet','Recruter 13 membres dans le clan viking'],['detective','🕵️','Détective','Démasquer le coupable du portail coincé'],['hard','🔥','Survivant','Finir une journée en Hardcore']];
+ ['parleur','🗣️','Beau parleur','Gagner 3 joutes verbales dans la journée'],['viking','🪓','Clan complet','Recruter 13 membres dans le clan viking'],['detective','🕵️','Détective','Démasquer le coupable du portail coincé'],['chaine','🐈','Chaîne alimentaire','Faire croquer le pigeon par le chat du collège'],['hard','🔥','Survivant','Finir une journée en Hardcore']];
 function badge(id){
  if(!G||G.badgesToday.includes(id))return;G.badgesToday.push(id);
  const first=!prog.badges[id];prog.badges[id]=1;save();
@@ -1637,6 +1637,10 @@ function update(){
    if(P.inv<=0&&Math.abs(b.x-P.x)<10&&Math.abs(b.y-P.y)<14){hurt(1);P.vy=-2.5;P.x+=(P.x<b.x?-12:12);}
  }
  bosses=bosses.filter(b=>b.hp>0||(b.x>-20&&b.x<r.w+20));
+ // le chat du collège croque le pigeon
+ if(G.escort&&G.escort.cat){const pg=bosses.find(b=>b.kind==='pigeon'&&b.hp>0&&Math.abs(b.x-G.escort.x)<36&&b.y>118);
+   if(pg){bosses=bosses.filter(b=>b!==pg);G.f.catJump=40;const d=G.daily.find(x=>x.id==='pigeon');if(d&&!d.s)dDone(d);
+     setTimeout(()=>showBanner('🐈 Le chat bondit et CROQUE le pigeon ! Il te suit toujours, l\'air très satisfait.',230,'#ffd166'),400);badge('chaine');}}
  const so=bosses.filter(b=>b.hp>0&&b.ev&&b.ev.k==='sortie');
  if(so.length){if(tick%170===0){spawnStudent(false);const e=ents[ents.length-1];e.type='perdu';e.c.bag='#6a3a8a';e.c.phones=0;e.x=r.w-14;e.dir=-1;e.sp=.5;}
    for(const e of ents)if(e.type==='perdu'&&!e.gone&&!e.frz&&so.some(b=>Math.abs(b.x-e.x)<12)){e.gone=1;e.dir=1;G.kidsHurt=(G.kidsHurt||0)+1;hurt(1,'🤕 Un élève perdu s\'est fait bousculer dans la bagarre ! (-1 ♥)',true);}}
@@ -1750,7 +1754,7 @@ function draw(){
  }
  for(const b of bosses){if(b.kind==='pigeon'){if(b.hp>0||b.hit%4<2){rect(b.x,b.y+2,10,5,'#8a8a9a');rect(b.x+8,b.y,4,4,'#6a6a7a');rect(b.x+12,b.y+1,2,1,'#e0a030');rect(b.x+2,b.y+(tick%20<10?-2:4),6,3,'#aaaabb');}text('Pigeon',b.x+5,b.y-9,'#ffd166',6);continue;}if(b.hit%4<2)person(b.x,b.y,b.c,b.dir,b.t,{});text(b.n,b.x+5,b.y-9,'#ff9a7a',6);}
  for(const s of shots)rect(s.x,s.y,2,5,'#f5d142');
- if(G.escort){if(G.escort.dog)drawDog(G.escort.x,FLOOR-15,0);else if(G.escort.cat)drawCat(G.escort.x,FLOOR-8);else person(G.escort.x,FLOOR-16,G.escort.c,P.dir,P.t,{});}
+ if(G.escort){if(G.escort.dog)drawDog(G.escort.x,FLOOR-15,0);else if(G.escort.cat){const j=G.f.catJump>0?Math.sin((G.f.catJump--)/40*Math.PI)*34:0;drawCat(G.escort.x,FLOOR-8-j);if(j)text('😼',G.escort.x+8,FLOOR-30-j,'#fff',8);}else person(G.escort.x,FLOOR-16,G.escort.c,P.dir,P.t,{});}
  if(G.braddy>G.gm&&G.room!=='parking'){const b=byId('brad');person(P.x-16*P.dir,FLOOR-16,b,P.dir,P.t,{});}
  const listing=G.starUntil>G.gm&&aed().star==='liste';
  if(!(P.inv>0&&Math.floor(P.inv/4)%2))person(P.x,P.y,aed(),P.dir,P.t,{still:!P.vx&&P.onG,alpha:G.hidden?.45:null});
