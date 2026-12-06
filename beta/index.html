@@ -19,7 +19,7 @@ html,body{margin:0;height:100%;background:#0b0d14;overflow:hidden;touch-action:n
 .btn.sm{width:50px;height:50px;font-size:18px}
 #bA{right:max(12px,env(safe-area-inset-right));bottom:14px}
 #bB{right:calc(max(12px,env(safe-area-inset-right)) + 72px);bottom:30px}
-#bU{right:calc(max(12px,env(safe-area-inset-right)) + 30px);bottom:88px}
+#bU{right:calc(max(12px,env(safe-area-inset-right)) + 30px);bottom:88px;background:rgba(242,193,78,.22);border-color:#f2c14e}
 #bT{right:max(12px,env(safe-area-inset-right));bottom:158px}
 #bS{right:calc(max(12px,env(safe-area-inset-right)) + 62px);bottom:168px;display:none}
 #ctl{display:none}
@@ -55,7 +55,7 @@ html,body{margin:0;height:100%;background:#0b0d14;overflow:hidden;touch-action:n
   <div id="pad"><div data-k="l">◀</div><div data-k="r">▶</div></div>
   <div class="btn sm" id="bT" data-k="t">📻<small>talkie</small></div>
   <div class="btn sm" id="bS" data-k="s">★<small id="bSl">atout</small></div>
-  <div class="btn" id="bU" data-k="u">⇧<small>action</small></div>
+  <div class="btn" id="bU" data-k="u">✋<small>action</small></div>
   <div class="btn" id="bB" data-k="b">🎵<small>sifflet</small></div>
   <div class="btn" id="bA" data-k="a">▲<small>saut</small></div>
 </div>
@@ -114,7 +114,7 @@ const EGGS=[['cafe5','Caféinomane (5 cafés dans la journée)'],['perm30','Chou
 
 /* ================== SAUVEGARDE ================== */
 const SKEY='chouff_beta_v2';
-const defProg=()=>({done:{},eggs:{},items:{},segpa:0,plante:0,bonusHp:0,days:0,chillDone:0,hardDone:0,day:null,seenDisc:0});
+const defProg=()=>({done:{},eggs:{},items:{},badges:{},segpa:0,plante:0,bonusHp:0,days:0,chillDone:0,hardDone:0,day:null,seenDisc:0});
 let prog=(()=>{try{return Object.assign(defProg(),JSON.parse(localStorage.getItem(SKEY)||'{}'));}catch(e){return defProg();}})();
 function save(){try{localStorage.setItem(SKEY,JSON.stringify(prog));}catch(e){}}
 
@@ -123,7 +123,7 @@ const PER=[[450,480,'Accueil',1],[480,533,'M1',0],[533,537,'Intercours',2],[537,
 const DAY_END=1050, MIN_PER_FRAME=1/150; // 1 minute de jeu = 2,5 s → ~25 min par journée
 const period=m=>PER.find(p=>m>=p[0]&&m<p[1])||PER[PER.length-1];
 // poste obligatoire : récré → hall ou cour ; demi-pension → réfectoire ou cour
-function poste(m){const p=period(m)[2];if(p==='Récré')return ['hall','cour'];if(p==='Pause méridienne')return ['refectoire','cour'];return null;}
+function poste(m){if(G&&G.ev&&G.ev.some(e=>e.k==='evac'&&e.s===1))return null;const p=period(m)[2];if(p==='Récré')return ['hall','cour'];if(p==='Pause méridienne')return ['refectoire','cour'];return null;}
 const hard=()=>G&&G.mode==='hard';
 
 /* ================== SALLES ================== */
@@ -132,7 +132,7 @@ const R={
  parking:{name:'Parking',w:320,out:1,right:'portail',plats:[[120,128,60]],doors:[],signs:[[200,'PARKING PERSONNEL']],base:0,park:1},
  portail:{name:'Portail',w:320,out:1,left:'parking',right:'cour',plats:[],doors:[],signs:[[150,'COLLÈGE PAUL GAULTHIER']],base:0},
  cour:{name:'Cour',w:640,out:1,left:'portail',right:'hall',plats:[[200,140,48],[300,140,48],[430,118,48]],
-   doors:[D(80,'artsRDC',48,'Bât. Arts',{lock:'cleArts'}),D(540,'refectoire',48,'Réfectoire')],signs:[[300,'PAS DE BALLON CONTRE LE MUR']],base:2},
+   doors:[D(80,'artsRDC',48,'Bât. Arts',{lock:'cleArts'}),D(420,'gym',48,'Gymnase',{gym:1}),D(540,'refectoire',48,'Réfectoire')],signs:[[300,'PAS DE BALLON CONTRE LE MUR']],base:2},
  hall:{name:'Hall',w:480,wall:'#c9b48a',left:'cour',right:'couloirRDC',plats:[[200,128,64]],
    doors:[D(100,'vie',48,'Vie scolaire'),D(300,'direction',48,'Direction ↑'),D(400,'couloir1',48,'Escalier ↑')],signs:[[232,'ACCUEIL']],base:1.5},
  vie:{name:'Vie scolaire',w:320,wall:'#9fb7c9',plats:[[120,128,60]],doors:[D(40,'hall',102,'Hall')],signs:[[150,'BUREAU CPE']],base:0},
@@ -160,6 +160,7 @@ const R={
  cuisine:{name:'Atelier Cuisine',w:320,wall:'#e8e2d0',plats:[[150,128,96]],doors:[D(40,'segpa',152,'Couloir')],signs:[],base:0},
  habitat:{name:'Atelier Habitat',w:480,wall:'#8a8f99',dark:1,plats:[[100,128,64],[300,120,60]],doors:[D(40,'segpa',272,'Couloir')],signs:[],base:0},
  horti:{name:'Atelier Horticulture',w:400,wall:'#9fd19a',plats:[],doors:[D(40,'segpa',392,'Couloir')],signs:[],base:0},
+ gym:{name:'Gymnase',w:480,wall:'#c8d8e8',plats:[[110,120,60],[300,120,50]],doors:[D(40,'cour',422,'Cour')],signs:[[240,'GYMNASE']],base:0,gym:1},
  refectoire:{name:'Réfectoire',w:480,wall:'#e6cf9a',plats:[[120,136,64],[240,136,64],[360,136,64]],doors:[D(40,'cour',542,'Cour')],signs:[[300,'MENU DU JOUR ▸']],base:0,lunch:2},
 };
 function roomPlats(id){
@@ -231,6 +232,8 @@ const C={
  max:{skin:'#f0c8a0',hair:'#5a3a1a',shirt:'#3f9e4a',pants:'#2b2b2b'},
  taig:{skin:'#efd0b0',hair:'#b07a3a',shirt:'#7fa7d8',pants:'#3a3a4a'},
  gab:{skin:'#eec39a',hair:'#2a1a0a',shirt:'#e0609a',pants:'#2a3050',glasses:1},
+ douence:{skin:'#f1cfb0',hair:'#e0c070',shirt:'#2a6ad0',pants:'#1a1a2a',big:1},
+ cambon:{skin:'#d9a77a',hair:'#2a1a0a',shirt:'#d02a2a',pants:'#1a1a2a',small:1},
  omer:{skin:'#c99a6a',hair:'#101010',shirt:'#8a6a4a',pants:'#3a3a3a'},
 };
 function infOpen(){return G.infW.some(w=>G.gm>=w[0]&&G.gm<w[1]);}
@@ -239,6 +242,8 @@ function npcs(room){
  if(room==='vie'){L.push({id:'cafe',name:'Café',x:250,obj:'cafe'});L.push({id:'panneau',name:'Panneau',x:80,obj:'panneau'});L.push({id:'chargeur',name:'Chargeur',x:200,obj:'chargeur'});}
  if(room==='secretariat')L.push({id:'maryl',name:'Marylène',x:200,c:C.maryl,dir:-1});
  if(room==='infirmerie'){if(infOpen())L.push({id:'maryse',name:'Maryse',x:220,c:C.maryse,dir:-1});else L.push({id:'mot',name:'Mot sur la porte',x:120,obj:'mot'});}
+ if(room==='hall')L.push({id:'cles',name:'Clés',x:262,y:112,obj:'cles'});
+ if(room==='gym'){L.push({id:'prof',name:aed().id==='julien'?'M. Cambon':'M. Douence',x:330,c:aed().id==='julien'?C.cambon:C.douence,dir:-1});if(aed().id!=='julien')L.push({id:'board',name:'Tableau',x:150,obj:'board'});}
  if(room==='ulis')L.push({id:'gab',name:'Gabryel',x:200,c:C.gab,dir:-1});
  if(room==='cour'&&m<715&&!G.f.omer)L.push({id:'omer',name:'Omer',x:360,c:C.omer,dir:-1});
  if(room==='couloir2'&&!prog.done.maxens)L.push({id:'max',name:'Maxens',x:300,y:20,c:C.max,dir:-1,ceil:1,range:26});
@@ -252,6 +257,7 @@ function npcs(room){
    if(e.k==='taig'&&e.s===2&&room==='couloir1')L.push({id:'taig',name:'Taïg',x:250,c:C.taig,lying:1});
    if(e.k==='blesse'&&e.s===1&&room===e.room)L.push({id:'blesse',name:'Élève blessé',x:e.x,c:e.c,sit:1,ev:e});
    if(e.k==='panne'&&e.s===1&&room===e.room)L.push({id:'pc',name:'PC en panne',x:250,obj:'pc',ev:e});
+   if(e.k==='yag'&&e.s===1&&e.name&&room===e.room)L.push({id:'yagstu',name:e.name,x:e.x,c:e.c,ev:e,dir:-1});
  }
  if(['vie','secretariat','relais'].includes(room)&&!L.some(n=>n.obj==='pc'))L.push({id:'pcok',name:'PC',x:250,obj:'pcok'});
  // collègues de service
@@ -332,6 +338,7 @@ function roamLocal(){
    if(!seesPlayer(id))continue;
    const a=aed();
    // M. Nahon : blague à froid
+   if(id==='nahon')G.nahonSeen=1;
    if(id==='nahon'&&m>=s.joke){s.joke=m+90;
      if(a.id==='clara')showBanner('M. Nahon : « Clara, toujours impeccable. »',170,'#9ad0ff');
      else{showBanner('M. Nahon : « '+pick(NAHON_JOKES)+' »',220,'#ffd166');if(hard()||a.id==='brad'){hurt(1,a.id==='brad'?'M. Nahon te charrie… (-1 ♥)':null,true);}}
@@ -358,7 +365,7 @@ const permCap=()=>(hard()?(aed().perm?9:6):(aed().perm||8))+(G.permBonus||0);
 function newDay(id,mode){
  const a=byId(id);
  G={aed:id,mode,gm:450,hp:0,room:'portail',x:30,code:String(ri(1000,9999)),omerNeed:ri(0,3),f:{},perm:0,permNow:0,permBonus:0,cafes:0,lastCafe:-999,quests:[],
-   helped:0,calmed:0,souff:0,injust:0,starUses:0,starUntil:0,lastSmoke:450,bat:a.bat||4,maryse:{},whistleUntil:0,escort:null,braddy:0,ev:[]};
+   helped:0,calmed:0,souff:0,injust:0,inv:{},pick:[],badgesToday:[],manie:{dive:ri(0,2),shoot:ri(0,2)},maryseN:0,nahonSeen:0,yagDone:0,persWins:0,evacNeed:0,evacGot:0,starUses:0,starUntil:0,lastSmoke:450,bat:a.bat||4,maryse:{},whistleUntil:0,escort:null,braddy:0,ev:[]};
  // collègues de service : 3 ou 4 tirés au hasard
  let pool=AEDS.map(x=>x.id).filter(x=>x!==id);if(prog.eggs.yanis&&id!=='yanis')pool.push('yanis');
  pool=shuffle(pool);G.duty=pool.slice(0,ri(3,4));
@@ -375,6 +382,9 @@ function newDay(id,mode){
  if(a.fights)for(let i=0;i<a.fights;i++)ev.push({k:'fight',t:ri(560,1000),room:pick(['cour','hall','couloirRDC','couloir1']),s:0});
  if(id==='melvin')for(let i=0;i<2;i++)ev.push({k:'panne',t:ri(520,980),room:pick(['vie','secretariat','relais']),s:0});
  if(id==='thomas')for(let i=0;i<2;i++)ev.push({k:'permduty',t:ri(540,900),room:'perm',s:0,acc:0});
+ let et=ri(620,950);if(et>=705&&et<815)et+=110;ev.push({k:'evac',t:et,s:0});
+ for(let i=0;i<2;i++){const m=pick(['turbulent','perm','dossier','relais','ulis']);const room=pick(['cour','hall','couloir1','couloir2','couloirRDC']);
+   ev.push({k:'yag',m,t:ri(560,960),s:0,room,x:ri(150,300),acc:0,name:m==='turbulent'||m==='relais'||m==='ulis'?pick(FIGHTERS.concat(['Lucas','Yanis B.','Adèle'])):null,c:{skin:pick(SKINS),hair:pick(HAIRS),shirt:pick(SHIRTS),pants:'#334'}});}
  ev.sort((a,b)=>a.t-b.t);
  G.rm=roamInit();
  G.hp=maxHp();
@@ -387,7 +397,7 @@ function startPlay(fresh){
  if(fresh){
    const a=aed();
    say([['M. Cefalielo',`Bonjour ${a.n} ! Tiens jusqu'à 17h30. Mode ${G.mode==='hard'?'HARDCORE, bon courage':'Chill'}.`],
-     ['M. Cefalielo','Nouveau cette année : 🎵 siffle seulement les agités (« ! » rouge). Les calmes 🎧, on les laisse tranquilles. Les perdus 🎒, on les aide avec ⇧. Et ⇧ sur un agité, c\'est un rappel à l\'ordre.'],
+     ['M. Cefalielo','Nouveau cette année : 🎵 siffle seulement les agités (« ! » rouge). Les calmes 🎧, on les laisse tranquilles. Les perdus 🎒, on les aide avec ✋. Et ✋ sur un agité, c\'est un rappel à l\'ordre.'],
      ['M. Cefalielo',`La perm a ${permCap()} places. Pendant les récrés, ton poste c'est le hall ou la cour ; à la cantine, le réfectoire ou la cour. Si la direction te voit ailleurs… soufflante.`],
      ['M. Cefalielo',`📻 Le talkie appelle un collègue de service (aujourd'hui : ${G.duty.map(d=>byId(d).n).join(', ')}). La batterie se recharge ici, à la vie scolaire. Les horaires de l'infirmerie sont sur le panneau.`],
      ['Ton atout',`${a.perk}.${a.malus&&a.malus!=='—'?'\nTon malus : '+a.malus+'.':''}`]]);
@@ -406,7 +416,7 @@ function enterRoom(id,x){
  showBanner(R[id].name,90,'#f2c14e');
 }
 function wantStudents(){
- const r=R[G.room],p=period(G.gm),busy=p[3];
+ const r=R[G.room],p=period(G.gm),busy=evacOn()&&G.room!=='cour'?3:p[3];
  if(r.always)return 2+(busy>1?1:0);
  if(r.lunch)return busy===3&&G.gm>=715&&G.gm<805?r.lunch+(hard()?1:0):0;
  return Math.floor((r.base||0)*[0.5,1,2,2.5][busy]*(hard()?1.3:1));
@@ -536,16 +546,28 @@ function talk(n){
    G.lastCafe=G.gm;G.cafes++;heal(2);
    say([['Machine à café','Glou glou… +2 ♥ de patience.'+(G.cafes>=3?' Tu commences à trembler un peu.':'')]]);
    if(G.cafes>=5)egg('cafe5');break;}
+ case 'cles':
+   if(G.inv.cleGym){say([['Accueil','Tu as déjà les clés du gymnase.']]);break;}
+   if(keysOpen()){G.inv.cleGym=1;say([['Accueil','Tu prends les clés du gymnase. 🗝️']]);}
+   else say([['Accueil','Le tableau des clés est fermé. Clés du gymnase disponibles de 8h à 11h et de 13h25 à 16h.']]);break;
+ case 'prof':penalty();break;
+ case 'board':statsBoard();break;
+ case 'yagstu':{const e=n.ev;
+   if(e.m==='turbulent')persuade(e.name,'agite',ok=>{if(ok){e.s=2;G.escort={c:e.c,x:P.x-14,to:'adjoint',ei:G.ev.indexOf(e),name:e.name};showBanner(e.name+' te suit. Direction le bureau de M. Yagoub (étage direction).',170,'#9ad0ff');}else showBanner(e.name+' t\'envoie balader. Réessaie.',150,'#ffb36b');});
+   else say([[e.name,'Ouais, ouais… j\'arrive.']],()=>{e.s=2;G.escort={c:e.c,x:P.x-14,to:e.m,ei:G.ev.indexOf(e),name:e.name};});
+   break;}
  case 'cef':
    if(hard())say([['M. Cefalielo',pick(['En Hardcore ? Débrouille-toi.','Pas d\'indice aujourd\'hui. Je crois en toi. Un peu.'])]]);
    else say([['M. Cefalielo',hint()]]);break;
  case 'nahon':say([['M. Nahon',a.id==='clara'?'Clara. Toujours un plaisir.':pick(NAHON_JOKES)]]);break;
- case 'yagoub':say([['M. Yagoub',pick(['Pas maintenant, j\'ai trois réunions en même temps.','J\'aurai peut-être une mission pour toi bientôt. Pas aujourd\'hui. Enfin… on verra.','Tu es à ton poste ? Parfait. Continue.'])]]);break;
- case 'maryl':say([['Marylène',pick([`L'infirmerie ? Ouverte ${G.infW.map(w=>fmt(w[0])+'–'+fmt(w[1])).join(', ')}. C'est aussi sur le panneau.`,'Si tu croises un élève qui traîne, amène-le-moi.','M. Nahon est '+(G.rm.nahon.room==='parking'?'au parking. Comme d\'habitude.':'quelque part. Il réapparaît toujours.')])]]);break;
+case 'yagoub':{const e=G.ev.find(x=>x.k==='yag'&&(x.s===1||x.s===2));if(e){say([['M. Yagoub','Ta mission : '+YAG_TXT(e)]]);break;}}
+ say([['M. Yagoub',pick(['Pas maintenant, j\'ai trois réunions en même temps.','J\'aurai peut-être une mission pour toi bientôt. Pas aujourd\'hui. Enfin… on verra.','Tu es à ton poste ? Parfait. Continue.'])]]);break;
+ case 'maryl':{const e=G.ev.find(x=>x.k==='yag'&&x.m==='dossier'&&x.s===1);if(e&&!G.inv.dossier){G.inv.dossier=1;say([['Marylène','Le dossier pour M. Yagoub ? Le voilà. Ne le perds pas, il n\'y a pas de copie. 📁']]);break;}}
+  say([['Marylène',pick([`L'infirmerie ? Ouverte ${G.infW.map(w=>fmt(w[0])+'–'+fmt(w[1])).join(', ')}. C'est aussi sur le panneau.`,'Si tu croises un élève qui traîne, amène-le-moi.','M. Nahon est '+(G.rm.nahon.room==='parking'?'au parking. Comme d\'habitude.':'quelque part. Il réapparaît toujours.')])]]);break;
  case 'maryse':{
    const key=G.infW.findIndex(w=>G.gm>=w[0]&&G.gm<w[1]);
    if(G.maryse[key]){say([['Maryse',pick(['Je reviens dans 5 mn.','Je cherche Noha, tu l\'as vue ?'])]]);break;}
-   G.maryse[key]=1;let g=2;const L=[['Maryse','Tiens, un sucre. Ça va aller. (+2 ♥)']];
+   G.maryse[key]=1;G.maryseN++;if(G.maryseN>=2)badge('maryse');let g=2;const L=[['Maryse','Tiens, un sucre. Ça va aller. (+2 ♥)']];
    if(a.id==='brad'||a.id==='melvin'){g++;L.push(['Maryse','Et un bisou magique. (+1 ♥)']);}
    heal(g);L.push(['Maryse',pick(['Je reviens dans 5 mn.','Je cherche Noha, tu l\'as vue ?'])]);say(L);break;}
  case 'mot':say([['Mot sur la porte','« Je reviens dans 5 mn. — Maryse »'],['','Prochaines ouvertures : '+(G.infW.filter(w=>w[1]>G.gm).map(w=>fmt(w[0])+'–'+fmt(w[1])).join(', ')||'plus aujourd\'hui')]]);break;
@@ -555,7 +577,7 @@ function talk(n){
    say([['Coin fumeurs','Rose-Line fume une cigarette… (10 min)']],()=>{G.gm+=10;G.lastSmoke=G.gm;G.f.rage=0;showBanner('Rose-Line est apaisée.',120,'#9ad0ff');});break;
  case 'soraya':say([['Soraya',a.id==='milouda'?'Hmpf. Fais attention où tu marches. Je viens de laver.':pick(['Attention, c\'est mouillé !','Bonjour mon chou. Tu veux un sucre ? Non ? Tant pis.','Ces élèves, ils marchent partout où je lave.'])]]);break;
  case 'col':{const c=byId(n.col);say([[c.n,pick(['Ça va, toi ? Tiens bon.','Grosse journée, hein.','Appelle-moi au talkie si ça chauffe.','Tu as vu M. Nahon ? Moi non plus. Tant mieux.'])]]);break;}
- case 'blesse':say([['Élève blessé','Aïe… je me suis tordu la cheville.'],['','Tu l\'aides à marcher. Direction l\'infirmerie (couloir RDC).']],()=>{n.ev.s=2;G.escort={c:n.ev.c,x:P.x-14};});break;
+ case 'blesse':say([['Élève blessé','Aïe… je me suis tordu la cheville.'],['','Tu l\'aides à marcher. Direction l\'infirmerie (couloir RDC).']],()=>{n.ev.s=2;G.escort={c:n.ev.c,x:P.x-14,to:'infirmerie',ei:G.ev.indexOf(n.ev),name:'Élève blessé'};});break;
  case 'pc':say([['PC en panne','Tu redémarres. Tu débranches, tu rebranches. Ça remarche.'+(a.id==='melvin'?' (+1 ♥ : c\'est ton métier)':'')]],()=>{n.ev.s=3;if(a.id==='melvin')heal(1);showBanner('Panne réparée !',120,'#7CFC9A');});break;
  case 'pcok':say([['PC','Il fonctionne. Pour l\'instant.']]);break;
  case 'lr':
@@ -674,6 +696,7 @@ function digicode(door){
 function useDoor(d){
  if(d.lock&&!prog.items[d.lock]){say([['','C\'est fermé à clé. Il faut le trousseau du bâtiment Arts.']]);return;}
  if(d.code&&!prog.segpa){digicode(d);return;}
+ if(d.gym&&!G.inv.cleGym){say([['','Le gymnase est fermé. Les clés sont à l\'accueil (hall), à certaines heures.']]);return;}
  enterRoom(d.to,d.tx);
 }
 function interactTarget(){
@@ -693,7 +716,7 @@ function doInteract(){
  else if(it.t==='door')useDoor(it.d);
  else if(it.t==='stu'){
    const e=it.e,a=aed();
-   if(e.type==='perdu'){e.gone=1;e.dir=e.x<P.x?-1:1;G.helped++;heal(1);showBanner('Tu aides un élève perdu à retrouver sa salle. +1 ♥',150,'#7CFC9A');}
+   if(e.type==='perdu'){e.gone=1;e.dir=e.x<P.x?-1:1;G.helped++;if(G.helped>=5)badge('boussole');heal(1);showBanner('Tu aides un élève perdu à retrouver sa salle. +1 ♥',150,'#7CFC9A');}
    else if(a.id==='linda'){e.type='calme';e.c.phones=1;e.sp=.35;G.calmed++;showBanner('🤗 Câlin magique : l\'élève se calme.',120,'#9ad0ff');}
    else if(!e.warned){e.warned=1;e.gone=1;e.dir=e.x<P.x?-1:1;G.calmed++;showBanner('Rappel à l\'ordre : l\'élève retourne en cours.',120,'#9ad0ff');}
  }
@@ -707,31 +730,151 @@ function doInteract(){
  }
 }
 
+/* ================== OBJETS DU JOUR ================== */
+const INV_ICONS={cleGym:'🗝️',dossier:'📁'};
+const KEY_HOURS=[[480,660],[805,960]];
+const keysOpen=()=>KEY_HOURS.some(w=>G.gm>=w[0]&&G.gm<w[1]);
+function addPickup(p){G.pick.push(p);} // {id,room,x,y,label,emoji} – utilisé par les quêtes du lot 3
+
+/* ================== JOUTE VERBALE ================== */
+const ANG={competition:['On va leur montrer qui est le plus fort.','Je parie que t\'es pas cap.','Il y a un défi, et tu peux le gagner.'],
+ collectif:['On a besoin de toi dans l\'équipe.','Ensemble, on sera plus forts.','Avec nous, tu ne seras plus jamais seul.'],
+ calme:['Prends ton temps, rien ne presse.','C\'est tranquille, aucune pression.','On fait ça au calme, promis.'],
+ prestige:['Tout le monde va te respecter.','Tu vas devenir une légende du collège.','C\'est un honneur, crois-moi.'],
+ humour:['Ça va être n\'importe quoi, tu vas adorer.','Même M. Nahon va rigoler. Peut-être.','Au pire on rigole, au mieux on gagne.']};
+const ANG_FR={competition:'la compétition',collectif:'le collectif',calme:'le calme',prestige:'le prestige',humour:'l\'humour'};
+const PROFILES={agite:['competition','humour'],perdu:['collectif','calme'],calme:['calme','prestige'],pepite:['prestige','competition'],adulte:['prestige','humour']};
+const PROF_FR={agite:'agité',perdu:'perdu',calme:'calme',pepite:'pépite du foot',adulte:'adulte'};
+const PROF_LOOK={agite:'Il tape du pied, impatient, prêt à en découdre.',perdu:'Il regarde ses chaussures, un peu perdu.',calme:'Il t\'écoute à peine, tranquille, casque sur les oreilles.',pepite:'Il jongle avec une boulette de papier. Pas mal du tout.',adulte:'On te regarde avec un air sceptique.'};
+function persuade(name,profile,cb){
+ const good=PROFILES[profile],names=Object.keys(ANG);let r=0,ok=0;
+ const intro=aed().eye?`👁️ L'œil du coach : profil « ${PROF_FR[profile]} ». Ça marche avec ${good.map(g=>ANG_FR[g]).join(' et ')}.`:PROF_LOOK[profile];
+ const round=()=>{
+   const opts=shuffle([pick(good),...shuffle(names.filter(x=>!good.includes(x))).slice(0,2)]);
+   choose('Joute verbale – '+name,`Argument ${r+1}/3 · réussis : ${ok}`,opts.map(a=>'« '+pick(ANG[a])+' »'),i=>{
+     const hit=good.includes(opts[i]);if(hit)ok++;r++;
+     say([[name,hit?pick(['😀 Hmm… pas bête.','😃 Ah ouais ?','🙂 Continue…']):pick(['😒 Mouais.','🙄 N\'importe quoi.','😤 Tu crois que ça marche, ça ?'])]],()=>{
+       if(r<3)return round();
+       const win=ok>=2;if(win){G.persWins++;if(G.persWins>=3)badge('parleur');}
+       say([[name,win?'OK… c\'est bon, je te suis.':'Non. Laisse tomber.']],()=>cb(win));
+     });
+   });
+ };
+ say([['Joute verbale – '+name,intro]],round);
+}
+
+/* ================== PENALTY ================== */
+const ZONES=['↖ Haut gauche','⬆ Haut centre','↗ Haut droite','↙ Bas gauche','⬇ Bas centre','↘ Bas droite'];
+const SIDES=['⬅ Gauche','⏺ Centre','➡ Droite'];
+const SIDE_FR=['à gauche','au centre','à droite'];
+function penalty(){
+ const cam=aed().id==='julien',prof=cam?'M. Cambon':'M. Douence';
+ if(G.f.penaltyWon){say([[prof,cam?'Encore toi ? J\'ai déjà perdu, ça suffit pour aujourd\'hui ! 😄':'Tu m\'as déjà battu. Reviens demain.']]);return;}
+ let you=0,him=0,n=0;const bias=fav=>Math.random()<.55?fav:ri(0,2);
+ const sc=()=>`${aed().n} ${you} – ${him} ${prof}`;
+ const decided=()=>{if(n<5){const left=5-n;return you>him+left||him>you+left;}return you!==him;};
+ const end=()=>{const won=you>him;
+   say([[prof,won?(cam?'Bravo ! J\'ai plongé… après le ballon. 😄':'Pas mal. Vraiment pas mal.'):(cam?'J\'ai gagné ?! C\'est une première !':'Retourne t\'entraîner.')],['Score final',sc()]],()=>{
+     if(won){G.f.penaltyWon=1;G.f.penalty=1;heal(1);badge('gardien');showBanner('⚽ Victoire aux penaltys ! +1 ♥',170,'#7CFC9A');}
+   });};
+ const shoot=()=>choose('Penalty – à toi de tirer',`Tir ${n+1}${n>=5?' (mort subite)':''} · ${sc()}\nOù tires-tu ?`,ZONES,i=>{
+   const col=i%3,high=i<3,dive=cam?ri(0,2):bias(G.manie.dive);
+   let r;if(high&&Math.random()<.15)r='over';else if(dive===col&&(!cam||Math.random()<.25))r='save';else if(!cam&&i===4&&Math.random()<.3)r='save';else r='goal';
+   if(r==='goal')you++;
+   say([['',`${prof} plonge ${SIDE_FR[dive]}… `+(r==='goal'?'⚽ BUT !':r==='save'?'🧤 Arrêté !':'😱 Au-dessus !')]],keep);
+ });
+ const keep=()=>choose('Penalty – tu es dans les buts',`${prof} va tirer · ${sc()}\nOù plonges-tu ?`,SIDES,i=>{
+   const col=bias(G.manie.shoot),miss=Math.random()<(cam?.35:.08);
+   const r=miss?'miss':(i===col&&(cam||Math.random()>.25))?'save':'goal';if(r==='goal')him++;n++;
+   say([['',`Il tire ${SIDE_FR[col]}… `+(r==='goal'?'⚽ But pour '+prof+'.':r==='save'?'🧤 Quel arrêt !':(cam?'Il glisse et rate complètement. 😅':'À côté !'))]],()=>{if(decided())end();else shoot();});
+ });
+ say([[prof,cam?'Un petit penalty ? Je te préviens, je suis très fort. (Il ne l\'est pas.)':'Penalty ? 5 tirs chacun, puis mort subite. Je ne fais pas de cadeau.']],shoot);
+}
+function statsBoard(){
+ const cnt=fav=>[0,1,2].map(i=>i===fav?ri(5,7):ri(1,3));
+ if(!G.board)G.board={d:cnt(G.manie.dive),s:cnt(G.manie.shoot)};
+ const b=G.board,f=a=>`gauche ×${a[0]} · centre ×${a[1]} · droite ×${a[2]}`;
+ say([['Tableau du gymnase',`Derniers penaltys de M. Douence\nPlongeons : ${f(b.d)}\nTirs : ${f(b.s)}`]]);
+}
+
+/* ================== MISSIONS DE M. YAGOUB ================== */
+const YAG_TXT=e=>({turbulent:`ramène ${e.name} (${ROOMN(e.room)}) dans mon bureau. Il va falloir le convaincre.`,perm:'tiens la perm pendant 1 h.',dossier:'va chercher un dossier au secrétariat et apporte-le dans mon bureau.',relais:`accompagne ${e.name} (${ROOMN(e.room)}) à la classe relais.`,ulis:`accompagne ${e.name} (${ROOMN(e.room)}) en ULIS.`}[e.m]);
+function yagDone(e){
+ e.s=3;G.f.yagoubOK=1;G.yagDone++;
+ showBanner('M. Yagoub : « Parfait. Merci. » Plus de soufflante de sa part aujourd\'hui.',200,'#7CFC9A');
+ if(e.m==='perm'&&aed().id==='julien')hurt(1,'Julien déteste surveiller la perm… (-1 ♥)',true);
+ if(G.yagDone>=2)badge('yagoub');
+}
+
+/* ================== BADGES ================== */
+const BADGES=[['gardien','🧤','Gardien de but','Battre le prof d\'EPS aux penaltys'],['maryse','💉','Ami de Maryse','Être soigné 2 fois par Maryse dans la journée'],
+ ['nonahon','👻','Jamais croisé Nahon','Finir une journée sans que M. Nahon te voie'],['zero','😇','Zéro soufflante','Finir une journée sans soufflante'],
+ ['evac','🚨','Évacuation éclair','Réussir l\'exercice d\'évacuation'],['yagoub','📋','Bras droit','Réussir 2 missions de M. Yagoub dans la journée'],
+ ['juste','⚖️','Juste','Finir avec 10 élèves en perm et aucune injustice'],['boussole','🧭','Boussole','Aider 5 élèves perdus dans la journée'],
+ ['parleur','🗣️','Beau parleur','Gagner 3 joutes verbales dans la journée'],['hard','🔥','Survivant','Finir une journée en Hardcore']];
+function badge(id){
+ if(!G||G.badgesToday.includes(id))return;G.badgesToday.push(id);
+ const first=!prog.badges[id];prog.badges[id]=1;save();
+ const b=BADGES.find(x=>x[0]===id);setTimeout(()=>showBanner(`🏅 Badge${first?' débloqué':''} : ${b[1]} ${b[2]}`,200,'#ffd166'),300);
+}
+function shareCard(ok){
+ const c=document.createElement('canvas');c.width=1080;c.height=1080;const g=c.getContext('2d');
+ const gr=g.createLinearGradient(0,0,0,1080);gr.addColorStop(0,'#1b2340');gr.addColorStop(1,'#07080d');g.fillStyle=gr;g.fillRect(0,0,1080,1080);
+ g.textAlign='center';g.fillStyle='#7a1f1f';g.font='bold 110px system-ui,sans-serif';g.fillText('CHOUFF',546,146);g.fillStyle='#f2c14e';g.fillText('CHOUFF',540,140);
+ g.fillStyle='#fff';g.font='bold 34px system-ui,sans-serif';g.fillText('La Journée au collège Paul Gaulthier',540,195);
+ const a=aed();g.imageSmoothingEnabled=false;g.drawImage(portrait(a,20),110,250);
+ g.textAlign='left';g.fillStyle='#f2c14e';g.font='bold 68px system-ui,sans-serif';g.fillText(a.n,400,320);
+ g.fillStyle=ok?'#7CFC9A':'#ff7a7a';g.font='bold 46px system-ui,sans-serif';g.fillText(ok?'A tenu jusqu\'à 17h30':'Craquage à '+fmt(G.gm),400,390);
+ g.fillStyle='#9ad0ff';g.font='38px system-ui,sans-serif';g.fillText('Mode '+(G.mode==='hard'?'Hardcore 🔥':'Chill 😎'),400,450);
+ g.fillStyle='#fff';g.font='34px system-ui,sans-serif';
+ [`🚪 ${G.perm} élèves en perm`,`🤝 ${G.helped} élèves aidés · ${G.calmed} calmés`,`💨 ${G.souff} soufflante${G.souff>1?'s':''} · ☕ ${G.cafes} café${G.cafes>1?'s':''}`].forEach((t,i)=>g.fillText(t,400,520+i*50));
+ g.fillStyle='#f2c14e';g.font='bold 40px system-ui,sans-serif';g.fillText('Badges du jour',110,720);
+ g.font='36px system-ui,sans-serif';g.fillStyle='#fff';
+ const bs=G.badgesToday.map(id=>BADGES.find(b=>b[0]===id));
+ if(!bs.length)g.fillText('Aucun… demain peut-être !',110,775);
+ bs.slice(0,6).forEach((b,i)=>g.fillText(`${b[1]} ${b[2]}`,110+(i%2)*470,775+Math.floor(i/2)*55));
+ g.fillStyle='#9ad0ff';g.font='30px system-ui,sans-serif';g.fillText(`Badges : ${Object.keys(prog.badges).length}/${BADGES.length} · Énigmes : ${Object.keys(prog.done).length}/${QUESTS.length}`,110,960);
+ g.fillStyle='#8890a8';g.font='22px system-ui,sans-serif';g.textAlign='center';g.fillText('Jeu parodique – toute ressemblance avec des personnes réelles serait fortuite.',540,1045);
+ c.toBlob(async b=>{
+   const f=new File([b],'chouff-journee.png',{type:'image/png'});
+   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Chouff'});}catch(e){}}
+   else{const u=URL.createObjectURL(b);const l=document.createElement('a');l.href=u;l.download='chouff-journee.png';document.body.appendChild(l);l.click();l.remove();}
+ },'image/png');
+}
+
+const evacOn=()=>G.ev.some(e=>e.k==='evac'&&e.s===1);
 /* ================== ÉVÉNEMENTS ================== */
-const EV_TXT={taig:'📻 Taïg fait un malaise au 1er étage ! Vite !',blesse:'📻 Un élève s\'est blessé : ',panne:'📻 Panne informatique : ',permduty:'📻 Thomas, on a besoin de toi en perm (20 min).'};
+const EV_TXT={evac:'🚨 ALARME INCENDIE – exercice d\'évacuation ! Siffle les élèves pour les renvoyer dans la cour.',taig:'📻 Taïg fait un malaise au 1er étage ! Vite !',blesse:'📻 Un élève s\'est blessé : ',panne:'📻 Panne informatique : ',permduty:'📻 Thomas, on a besoin de toi en perm (20 min).'};
 const ROOMN=id=>R[id].name.toLowerCase();
 function eventsTick(){
  const m=G.gm;
  for(const e of G.ev){
    if(e.s===0&&m>=e.t){
      e.s=1;e.dl=m+(e.k==='blesse'?120:e.k==='permduty'?60:e.k==='panne'?40:25);
+     if(e.k==='evac'){G.evacNeed=hard()?12:8;G.evacGot=0;e.dl=m+(hard()?30:40);}
+     if(e.k==='yag'){e.dl=m+(e.m==='perm'?120:50);showBanner('📻 M. Yagoub : « '+YAG_TXT(e)+' »',260,'#ffd166');continue;}
      if(e.k==='fight')showBanner(e.quest?'📻 Bagarre dans la cour ! Naïl contre Saïd !':'📻 Bagarre : '+ROOMN(e.room)+' !',220,'#ff7a7a');
      else showBanner(EV_TXT[e.k]+(e.k==='blesse'||e.k==='panne'?ROOMN(e.room):''),220,'#ff7a7a');
      if(e.k==='fight'&&G.room===e.room)startFight(e);
    }
    if(e.s===1){
      if(e.k==='taig'&&G.room==='couloir1'){e.s=2;taigEvent(e);return;}
+     if(e.k==='evac'&&G.evacGot>=G.evacNeed){e.s=3;heal(1);badge('evac');showBanner('🚨 Évacuation réussie ! Tout le monde est dans la cour. +1 ♥',200,'#7CFC9A');continue;}
+     if(e.k==='yag'&&e.m==='perm'&&G.room==='perm'){e.acc+=MIN_PER_FRAME;if(e.acc>=60)yagDone(e);}
+     if(e.k==='yag'&&e.m==='dossier'&&G.room==='adjoint'&&G.inv.dossier){delete G.inv.dossier;yagDone(e);continue;}
      if(e.k==='permduty'&&G.room==='perm'){e.acc+=MIN_PER_FRAME;if(e.acc>=20){e.s=3;showBanner('Perm surveillée. Merci Thomas !',150,'#7CFC9A');}}
      if(m>e.dl){
        e.s=4;
-       const msg={taig:'Taïg a été pris en charge sans toi…',fight:'La bagarre a été séparée sans toi…',blesse:'L\'élève blessé a attendu trop longtemps…',panne:'La panne n\'a pas été réparée…',permduty:'Personne n\'a surveillé la perm…'}[e.k];
+       const msg={evac:'L\'évacuation a été trop lente…',yag:'M. Yagoub est déçu… mission ratée.',taig:'Taïg a été pris en charge sans toi…',fight:'La bagarre a été séparée sans toi…',blesse:'L\'élève blessé a attendu trop longtemps…',panne:'La panne n\'a pas été réparée…',permduty:'Personne n\'a surveillé la perm…'}[e.k];
        hurt(1,'📻 '+msg+' (-1 ♥)',true);
      }
    }
-   if(e.k==='blesse'&&e.s===2){
-     if(G.room==='infirmerie'&&infOpen()){e.s=3;G.escort=null;G.helped++;showBanner('Maryse prend l\'élève en charge. Bien joué !',170,'#7CFC9A');}
-     else if(m>e.dl){e.s=4;G.escort=null;hurt(1,'📻 L\'élève blessé a attendu trop longtemps… (-1 ♥)',true);}
-   }
+   if((e.k==='blesse'||e.k==='yag')&&e.s===2&&m>e.dl){e.s=4;G.escort=null;hurt(1,e.k==='yag'?'📻 M. Yagoub est déçu… mission ratée. (-1 ♥)':'📻 L\'élève blessé a attendu trop longtemps… (-1 ♥)',true);}
+ }
+ if(G.escort&&G.room===G.escort.to&&(G.escort.to!=='infirmerie'||infOpen())){
+   const e=G.ev[G.escort.ei];G.escort=null;
+   if(e&&e.k==='blesse'){e.s=3;G.helped++;showBanner('Maryse prend l\'élève en charge. Bien joué !',170,'#7CFC9A');}
+   else if(e&&e.k==='yag')yagDone(e);
  }
 }
 
@@ -792,6 +935,7 @@ function update(){
  for(const w of waves){w.x+=w.dir*3.5;w.d+=3.5;
    for(const e of ents)if(!e.frz&&!e.gone&&Math.abs(e.x+5-w.x)<8&&Math.abs(e.y-w.y)<14){
      w.d=999;
+     if(evacOn()&&G.room!=='cour'){e.frz=25;e.toCour=1;continue;}
      if(e.type==='calme'){if(!e.hitCalm){e.hitCalm=1;G.injust++;hurt(1,'😤 Injustice ! Cet élève était calme. Gabryel va le répéter partout. (-1 ♥)',true);}}
      else if(e.type==='perdu'){e.gone=1;e.dir=e.x<P.x?-1:1;showBanner('L\'élève perdu s\'enfuit en pleurant…',120,'#ffb36b');}
      else{e.frz=110;e.toPerm=G.permNow<cap;if(e.toPerm)G.permNow++;else showBanner('Perm pleine ! L\'élève est juste figé.',120,'#ffb36b');}
@@ -802,7 +946,7 @@ function update(){
  // élèves
  for(const e of ents){e.t++;
    if(e.gone){e.gone++;e.x+=e.dir*1.4;continue;}
-   if(e.frz){e.frz--;if(e.frz<=0){if(e.toPerm){e.gone=1;G.perm++;if(G.perm>=30)egg('perm30');e.dir=e.x<r.w/2?-1:1;}}continue;}
+   if(e.frz){e.frz--;if(e.frz<=0){if(e.toCour){e.gone=1;G.evacGot++;e.dir=e.x<P.x?-1:1;}else if(e.toPerm){e.gone=1;G.perm++;if(G.perm>=30)egg('perm30');e.dir=e.x<r.w/2?-1:1;}}continue;}
    if(Math.random()<.008)e.dir*=-1;
    e.x+=e.dir*e.sp*(period(G.gm)[3]>=2&&e.type==='agite'?1.4:1);
    if(e.x<2){e.x=2;e.dir=1;}if(e.x>r.w-12){e.x=r.w-12;e.dir=-1;}
@@ -811,7 +955,7 @@ function update(){
    }
  }
  ents=ents.filter(e=>e.gone<90&&e.x>-20&&e.x<r.w+20);
- if(++spawnT>200){spawnT=0;if(ents.filter(e=>!e.gone).length<wantStudents())spawnStudent(false);}
+ if(++spawnT>(evacOn()?80:200)){spawnT=0;if(ents.filter(e=>!e.gone).length<wantStudents())spawnStudent(false);}
  // boss
  for(const b of bosses){b.t++;if(b.hit>0)b.hit--;if(b.hp<=0){b.x+=b.dir*1.5;continue;}
    b.x+=b.vx;b.vx*=.85;
@@ -871,6 +1015,8 @@ function draw(){
    const leg=FLOOR-p[1]-5>30?6:FLOOR-p[1]-5;
    rect(p[0],p[1],p[2],5,'#8a5a32');rect(p[0],p[1],p[2],1,'#b07a48');rect(p[0]+2,p[1]+5,2,leg,'#6a4424');rect(p[0]+p[2]-4,p[1]+5,2,leg,'#6a4424');
  }
+ if(G.room==='gym'){rect(430,104,4,56,'#fff');rect(470,104,4,56,'#fff');rect(430,104,44,4,'#fff');for(let i=0;i<6;i++)rect(434,110+i*8,36,1,'#ffffff55');rect(200,FLOOR,1,20,'#fff');}
+ for(const p of G.pick)if(p.room===G.room){const bob=Math.sin(tick/12)*1.5;text(p.emoji,p.x+6,p.y+bob,'#fff',9);if(Math.abs(P.x+5-p.x-6)<12&&Math.abs(P.y+8-p.y-6)<16){G.inv[p.id]=1;G.pick=G.pick.filter(q=>q!==p);showBanner('Tu ramasses : '+p.label,150,'#7CFC9A');}}
  if(G.room==='horti'){rect(120,30,240,4,'#e0f0e0');for(let i=120;i<360;i+=24)rect(i,30,2,130,'#e0f0e088');}
  for(const d of r.doors){
    const locked=(d.lock&&!prog.items[d.lock])||(d.code&&!prog.segpa);
@@ -892,6 +1038,8 @@ function draw(){
    if(n.obj==='four'){rect(n.x-10,112,30,16,'#ccc');rect(n.x-6,108,10,4,'#333');rect(n.x+6,108,10,4,'#333');continue;}
    if(n.obj==='affiche'){rect(n.x-6,82,24,30,'#fff');rect(n.x-3,86,18,2,'#c33');for(let i=0;i<5;i++)rect(n.x-3,92+i*4,16,1,'#666');continue;}
    if(n.obj==='pot'){rect(n.x-4,FLOOR-10,20,10,'#8a4a2a');continue;}
+   if(n.obj==='cles'){rect(n.x-4,104,16,10,'#6a4a2a');if(keysOpen()&&!G.inv.cleGym){rect(n.x,107,3,5,'#ffd166');rect(n.x+6,107,3,5,'#ffd166');}continue;}
+   if(n.obj==='board'){rect(n.x-10,80,40,26,'#2a3a2a');rect(n.x-8,82,36,22,'#3a5a3a');for(let i=0;i<4;i++)rect(n.x-5,86+i*4,24,1,'#ddd');text('STATS',n.x+10,70,'#ffd166',6);continue;}
    if(n.obj==='mot'){rect(n.x,96,20,14,'#fff6a0');text('5 mn',n.x+10,100,'#333',6);continue;}
    if(n.obj==='clope'){rect(n.x,FLOOR-20,4,20,'#666');rect(n.x-3,FLOOR-22,10,3,'#888');text('🚬',n.x+2,FLOOR-34,'#fff',7);continue;}
    if(n.obj==='pc'||n.obj==='pcok'){rect(n.x,FLOOR-34,18,12,'#222');rect(n.x+2,FLOOR-32,14,8,n.obj==='pc'?(tick%30<15?'#c33':'#300'):'#36c');rect(n.x+7,FLOOR-22,4,6,'#444');if(n.obj==='pc')text('ERREUR',n.x+9,FLOOR-44,'#ff7a7a',6);continue;}
@@ -916,7 +1064,7 @@ function draw(){
    const near=Math.abs(e.x-P.x)<70;
    if(e.frz)text('!',e.x+5,e.y-8,'#9ad0ff',8);
    else if(!e.gone&&(near||eye)){const ic={agite:['!','#ff5a5a'],calme:['z','#9ad0ff'],perdu:['?','#ffd166']}[e.type];text(ic[0],e.x+5,e.y-8,ic[1],7);if(eye)text({agite:'agité',calme:'calme',perdu:'perdu'}[e.type],e.x+5,e.y-15,ic[1],5);}
-   if(e.gone&&e.gone<40&&e.toPerm)text('→ perm',e.x+5,e.y-9,'#9ad0ff',6);
+   if(e.gone&&e.gone<40&&(e.toPerm||e.toCour))text(e.toCour?'→ cour':'→ perm',e.x+5,e.y-9,'#9ad0ff',6);
  }
  for(const b of bosses){if(b.hit%4<2)person(b.x,b.y,b.c,b.dir,b.t,{});text(b.n,b.x+5,b.y-9,'#ff9a7a',6);}
  for(const s of shots)rect(s.x,s.y,2,5,'#f5d142');
@@ -927,10 +1075,24 @@ function draw(){
  if(listing){rect(P.x+7,P.y+6,5,6,'#fff');text('📝',P.x+5,P.y-12,'#fff',7);}
  if(G.f.rage)text('💢',P.x+5,P.y-12,'#ff5a5a',8);
  for(const w of waves){ctx.strokeStyle=`rgba(180,220,255,${1-w.d/w.max})`;ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(w.x-w.dir*6,w.y+3,6,w.dir>0?-1:Math.PI-1,w.dir>0?1:Math.PI+1);ctx.stroke();ctx.beginPath();ctx.arc(w.x-w.dir*10,w.y+3,9,w.dir>0?-.8:Math.PI-.8,w.dir>0?.8:Math.PI+.8);ctx.stroke();}
- if(!paused){const it=interactTarget();if(it){const bx=P.x+5,by=P.y-12+Math.sin(tick/6);rect(bx-5,by-1,10,9,'#fff');text('⇧',bx,by,'#000',7);}}
+ if(!paused){const it=interactTarget();if(it){const bx=P.x+5,by=P.y-12+Math.sin(tick/6);rect(bx-6,by-2,12,11,'#f2c14e');ctx.font='8px sans-serif';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText('✋',bx,by-1);}}
  if(r.dark){ctx.fillStyle='rgba(10,10,30,.35)';ctx.fillRect(cam,0,W,H);}
  ctx.restore();
  hud();
+}
+function pendLabel(e){
+ switch(e.k){
+ case 'taig':return 'Taïg (1er étage)';
+ case 'fight':return 'Bagarre ('+ROOMN(e.room)+')';
+ case 'blesse':return e.s===2?'Blessé → infirmerie'+(infOpen()?'':' (fermée)'):'Blessé ('+ROOMN(e.room)+')';
+ case 'panne':return 'Panne ('+ROOMN(e.room)+')';
+ case 'permduty':return 'Perm '+Math.floor(e.acc||0)+'/20 min';
+ case 'evac':return 'Évacuation '+G.evacGot+'/'+G.evacNeed;
+ case 'yag':
+   if(e.s===2)return 'Yagoub : escorte → '+ROOMN(e.m==='turbulent'?'adjoint':e.m);
+   return 'Yagoub : '+({turbulent:'ramener '+e.name+' ('+ROOMN(e.room)+')',perm:'perm '+Math.floor(e.acc)+'/60 min',dossier:G.inv.dossier?'dossier → bureau adjoint':'dossier au secrétariat',relais:'accompagner '+e.name+' ('+ROOMN(e.room)+')',ulis:'accompagner '+e.name+' ('+ROOMN(e.room)+')'})[e.m];
+ }
+ return '';
 }
 function hud(){
  const mx=maxHp();
@@ -944,11 +1106,15 @@ function hud(){
  if(po){const ok=po.includes(G.room);rect(W/2-55,23,110,10,ok?'#0a3a1acc':'#4a0a0acc');text(`📍 Poste : ${po.map(x=>R[x].name.toLowerCase()).join(' / ')}`,W/2,24,ok?'#7CFC9A':'#ff7a7a',6);}
  let ix=W-6;const inv=[['cleArts','🔑'],['registre','📒'],['cd','💿'],['crepe','🥞'],['metre','📏'],['graine','🌱']];
  ctx.font='8px sans-serif';ctx.textAlign='right';ctx.textBaseline='top';for(const [k,e] of inv)if(prog.items[k]&&!(k==='registre'&&prog.done.registre)&&!(k==='cd'&&prog.done.gabryel)){ctx.fillText(e,ix,22);ix-=11;}
+ for(const k in G.inv)if(G.inv[k]&&INV_ICONS[k]){ctx.fillText(INV_ICONS[k],ix,22);ix-=11;}
  for(const b of bosses)if(b.hp>0){const i=bosses.indexOf(b);rect(W/2-40,36+i*7,80,4,'#300');rect(W/2-40,36+i*7,80*b.hp/b.max,4,'#ff7a5a');}
- const pend=G.ev.find(e=>e.s===1||(e.k==='blesse'&&e.s===2));
- if(pend){const lab={taig:'Taïg (1er étage)',fight:'Bagarre ('+ROOMN(pend.room)+')',blesse:pend.s===2?'Blessé → infirmerie'+(infOpen()?'':' (fermée)'):'Blessé ('+ROOMN(pend.room)+')',panne:'Panne ('+ROOMN(pend.room)+')',permduty:'Perm '+Math.floor(pend.acc||0)+'/20 min'}[pend.k];
+ const pend=G.ev.find(e=>e.s===1||((e.k==='blesse'||e.k==='yag')&&e.s===2));
+ if(pend){const lab=pendLabel(pend);
    const left=Math.max(0,Math.ceil(pend.dl-G.gm));text(`📻 ${lab} · ${left} min`,6,26,'#ff9a7a',6,'left');}
- if(banner){ctx.font='bold 7px sans-serif';const w=Math.min(W-16,ctx.measureText(banner.t).width+12);rect(W/2-w/2,52,w,13,'#000c');ctx.save();ctx.beginPath();ctx.rect(W/2-w/2,52,w,13);ctx.clip();ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=banner.col;ctx.fillText(banner.t,W/2,55);ctx.restore();}
+ if(banner){ctx.font='bold 7px sans-serif';const maxW=W-24,words=banner.t.split(' '),lines=[];let cur='';
+   for(const w of words){const t=cur?cur+' '+w:w;if(ctx.measureText(t).width>maxW&&cur){lines.push(cur);cur=w;}else cur=t;}lines.push(cur);
+   const bw=Math.min(W-12,Math.max(...lines.map(l=>ctx.measureText(l).width))+12),bh=lines.length*9+4;
+   rect(W/2-bw/2,52,bw,bh,'#000c');ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=banner.col;lines.forEach((l,k)=>ctx.fillText(l,W/2,55+k*9));}
 }
 
 /* ================== MENUS ================== */
@@ -970,7 +1136,7 @@ function menuTitle(){
  if(prog.day)$('#mCont').onclick=()=>{goFull();G=prog.day;if(!byId(G.aed))G.aed='rose';for(const e of G.ev){if((e.k==='taig'||e.k==='fight')&&e.s===2){e.s=1;e.dl=G.gm+15;}}startPlay(false);};
  $('#mNew').onclick=()=>{goFull();menuMode();};
  $('#mTro').onclick=menuTrophies;
- $('#mAbout').onclick=()=>{m.innerHTML=`<div class="box"><h1>À PROPOS</h1><div class="disc">${DISCLAIMER}</div><p>Version bêta V2 – lot 1 (moteur).</p><button class="mbtn" id="mBack">↩ Retour</button></div>`;$('#mBack').onclick=menuTitle;};
+ $('#mAbout').onclick=()=>{m.innerHTML=`<div class="box"><h1>À PROPOS</h1><div class="disc">${DISCLAIMER}</div><p>Version bêta V2 – lots 1 et 2.</p><button class="mbtn" id="mBack">↩ Retour</button></div>`;$('#mBack').onclick=menuTitle;};
 }
 function menuMode(){
  const m=$('#menu');
@@ -995,6 +1161,7 @@ function menuSelect(mode){
 function menuTrophies(){
  const m=$('#menu');
  m.innerHTML=`<div class="box"><h1>TROPHÉES</h1><p>Énigmes</p><div class="list">${QUESTS.map(q=>`<div>${prog.done[q[0]]?'✅ '+q[1]:'⬜ ???'}</div>`).join('')}</div>
+ <p>Badges</p><div class="list">${BADGES.map(b=>`<div>${prog.badges[b[0]]?b[1]+' '+b[2]:'⬜ '+b[3]}</div>`).join('')}</div>
  <p>Secrets</p><div class="list">${EGGS.map(e=>`<div>${prog.eggs[e[0]]?'🥚 '+e[1]:'⬜ ???'}</div>`).join('')}</div>
  <button class="mbtn" id="mBack">↩ Retour</button> <button class="mbtn" id="mReset" style="min-width:0;opacity:.6">Tout effacer</button></div>`;
  $('#mBack').onclick=menuTitle;
@@ -1006,16 +1173,19 @@ function endDay(ok){
  const a=aed();let unlocked='';
  if(ok){prog.days++;if(G.mode==='chill'&&!prog.chillDone){prog.chillDone=1;unlocked='<p style="color:#ffd166"><b>🔥 Mode Hardcore débloqué !</b></p>';}if(G.mode==='hard')prog.hardDone=1;}
  prog.day=null;save();
+ if(ok){if(!G.souff)badge('zero');if(!G.nahonSeen)badge('nonahon');if(G.perm>=10&&!G.injust)badge('juste');if(G.mode==='hard')badge('hard');}
  const today=G.quests.map(id=>QUESTS.find(q=>q[0]===id)[1]);
+ const bt=G.badgesToday.map(id=>{const b=BADGES.find(x=>x[0]===id);return b[1]+' '+b[2];});
  const m=$('#menu');m.style.display='flex';
  m.innerHTML=`<div class="box"><h1>${ok?'17h30 – JOURNÉE TERMINÉE !':'CRAQUAGE À '+fmt(G.gm)}</h1>
  <p>${ok?`${a.n} a tenu jusqu'au bout${G.mode==='hard'?' en HARDCORE':''}.`:`${a.n} est parti(e) s'enfermer dans la salle des AED.`}</p>
  <p>En perm : <b>${G.perm}</b> · Rappels à l'ordre / élèves calmés : <b>${G.calmed}</b> · Élèves aidés : <b>${G.helped}</b></p>
  <p>Soufflantes : <b>${G.souff}</b> · Injustices : <b>${G.injust}</b> · Cafés : <b>${G.cafes}</b></p>
  <p>Énigmes du jour : <b>${today.length?today.join(', '):'aucune'}</b></p>
- <p>Trophées : <b>${Object.keys(prog.done).length}/${QUESTS.length}</b> · Secrets : <b>${Object.keys(prog.eggs).length}/${EGGS.length}</b></p>${unlocked}
- <button class="mbtn" id="mNew">☀️ Nouvelle journée</button><button class="mbtn" id="mMenu">Menu</button></div>`;
- $('#mNew').onclick=menuMode;$('#mMenu').onclick=menuTitle;
+ <p>Badges du jour : <b>${bt.length?bt.join(' · '):'aucun'}</b></p>
+ <p>Trophées : <b>${Object.keys(prog.done).length}/${QUESTS.length}</b> · Badges : <b>${Object.keys(prog.badges).length}/${BADGES.length}</b> · Secrets : <b>${Object.keys(prog.eggs).length}/${EGGS.length}</b></p>${unlocked}
+ <button class="mbtn" id="mShare">📤 Partager ma journée</button><br><button class="mbtn" id="mNew">☀️ Nouvelle journée</button><button class="mbtn" id="mMenu">Menu</button></div>`;
+ $('#mNew').onclick=menuMode;$('#mMenu').onclick=menuTitle;$('#mShare').onclick=()=>shareCard(ok);
  G.over=1;
 }
 function goFull(){try{const d=document.documentElement;(d.requestFullscreen||d.webkitRequestFullscreen||(()=>{})).call(d);screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}
