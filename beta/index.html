@@ -358,15 +358,15 @@ function roamLocal(){
    if(yanisSeen)why='Yanis ?! Qu\'est-ce que tu fais là ?';
    else if(hors)why='Tu n\'es pas à ton poste ! ('+p.join(' ou ')+')';
    else if(id==='lr'&&G.duty.some(c=>{const q=colPos(c);return q.room===G.room&&Math.abs(q.x-P.x)<34;}))why='On discute entre AED ? Au travail !';
-   if(why&&m>=s.cd){s.cd=m+30;G.souff++;hurt(r.dmg+(hard()&&id==='yagoub'?1:0),'💨 Soufflante de '+r.name+' : '+why,true);}
+   if(why&&m>=s.cd){s.cd=m+(hard()?30:45);G.souff++;hurt(hard()?r.dmg+(id==='yagoub'?1:0):1,'💨 Soufflante de '+r.name+' : '+why,true);}
  }
 }
 
 /* ================== ÉTAT ================== */
 let G=null,P=null,ents=[],bosses=[],shots=[],waves=[],ghostE=null,banner=null,paused=true,tick=0,spawnT=0,lastPer=null,saveT=0,lastMin=0;
 const aed=()=>byId(G.aed)||AEDS[0];
-const maxHp=()=>4+(aed().hp||0)+prog.bonusHp;
-const permCap=()=>(hard()?(aed().perm?9:6):(aed().perm||8))+(G.permBonus||0);
+const maxHp=()=>4+(hard()?0:1)+(aed().hp||0)+prog.bonusHp;
+const permCap=()=>(hard()?(aed().perm?9:6):(aed().perm||10))+(G.permBonus||0);
 
 function newDay(id,mode){
  const a=byId(id);
@@ -378,7 +378,7 @@ function newDay(id,mode){
  const must={milouda:['julien'],rose:['brad'],clara:['rose'],linda:['julien'],yanis:['aimad','melvin']}[id]||[];
  must.forEach((m,k)=>{if(!G.duty.includes(m))G.duty[k]=m;});
  // infirmerie : 3 ou 4 ouvertures de 10 à 15 min (2 en Hardcore)
- const n=mode==='hard'?2:ri(3,4),w=[];let t=500;
+ const n=mode==='hard'?2:4,w=[];let t=500;
  for(let i=0;i<n;i++){t+=ri(40,(1000-t)/(n-i));const d=ri(10,15);w.push([t,t+d]);t+=d+20;}
  G.infW=w.filter(x=>x[1]<1040);
  // événements
@@ -502,7 +502,7 @@ function quest(id){
 function egg(id){if(!prog.eggs[id]){prog.eggs[id]=1;save();const e=EGGS.find(e=>e[0]===id);setTimeout(()=>showBanner('🥚 Secret : '+e[1],200,'#ffd166'),600);}}
 function hurt(n,msg,force){
  if(G.over||(P.inv>0&&!msg&&!force))return;
- G.hp-=n;P.inv=80;if(msg)showBanner(msg,190,'#ff7a7a');
+ G.hp-=n;P.inv=hard()?80:120;if(msg)showBanner(msg,190,'#ff7a7a');
  if(G.hp<=0)endDay(false);
 }
 const heal=n=>{G.hp=Math.min(maxHp(),G.hp+n);};
@@ -554,7 +554,7 @@ function talkBase(n){
  const a=aed();
  switch(n.id){
  case 'cafe':{
-   const wait=45-(G.gm-G.lastCafe);
+   const wait=(hard()?45:30)-(G.gm-G.lastCafe);
    if(wait>0){say([['Machine à café',`La machine chauffe encore… (${Math.ceil(wait)} min)`]]);break;}
    G.lastCafe=G.gm;G.cafes++;heal(2);
    say([['Machine à café','Glou glou… +2 ♥ de patience.'+(G.cafes>=3?' Tu commences à trembler un peu.':'')]]);
@@ -1160,7 +1160,7 @@ function eventsTick(){
      e.s=1;e.dl=m+(e.k==='blesse'?120:e.k==='permduty'?60:e.k==='panne'?40:25);
      if(aed().id==='melvin'&&qDone()&&(e.k==='panne'||e.k==='evac')){e.s=3;showBanner(e.k==='evac'?'📡 Super-TICE coupe l\'alarme incendie. Évacuation validée.':'📡 Super-TICE répare la panne à distance.',170,'#9cf');if(e.k==='evac')badge('evac');continue;}
      if(e.k==='crise'){e.dl=m+30;showBanner(EV_TXT.crise+ROOMN(colPos('rose').room)+'. Va lui parler !',230,'#ff7a7a');continue;}
-     if(e.k==='evac'){G.evacNeed=hard()?12:8;G.evacGot=0;e.dl=m+(hard()?30:40);}
+     if(e.k==='evac'){G.evacNeed=hard()?12:6;G.evacGot=0;e.dl=m+(hard()?30:40);}
      if(e.k==='yag'){e.dl=m+(e.m==='perm'?120:50);showBanner('📻 M. Yagoub : « '+YAG_TXT(e)+' »',260,'#ffd166');continue;}
      if(e.k==='fight')showBanner(e.quest?'📻 Bagarre dans la cour ! Naïl contre Saïd !':'📻 Bagarre : '+ROOMN(e.room)+' !',220,'#ff7a7a');
      else showBanner(EV_TXT[e.k]+(e.k==='blesse'||e.k==='panne'?ROOMN(e.room):''),220,'#ff7a7a');
@@ -1249,7 +1249,7 @@ function update(){
    for(const e of ents)if(!e.frz&&!e.gone&&Math.abs(e.x+5-w.x)<8&&Math.abs(e.y-w.y)<14){
      w.d=999;
      if(evacOn()&&G.room!=='cour'){e.frz=25;e.toCour=1;continue;}
-     if(e.type==='calme'){if(!e.hitCalm){e.hitCalm=1;G.injust++;hurt(1,'😤 Injustice ! Cet élève était calme. Gabryel va le répéter partout. (-1 ♥)',true);}}
+     if(e.type==='calme'){if(!e.hitCalm){e.hitCalm=1;G.injust++;if(!hard()&&G.injust===1)showBanner('😤 Attention : cet élève était calme ! La prochaine fois, ça coûtera un cœur.',190,'#ffb36b');else hurt(1,'😤 Injustice ! Cet élève était calme. Gabryel va le répéter partout. (-1 ♥)',true);}}
      else if(e.cast){}
      else if(e.type==='perdu'||e.type==='pepite'){e.gone=1;e.dir=e.x<P.x?-1:1;showBanner('L\'élève perdu s\'enfuit en pleurant…',120,'#ffb36b');}
      else{e.frz=110;e.toPerm=G.permNow<cap;if(e.toPerm)G.permNow++;else showBanner('Perm pleine ! L\'élève est juste figé.',120,'#ffb36b');}
