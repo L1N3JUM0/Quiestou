@@ -265,7 +265,7 @@ function npcs(room){
  if(room==='infirmerie'){if(infOpen())L.push({id:'maryse',name:'Maryse',x:220,c:C.maryse,dir:-1});else L.push({id:'mot',name:'Mot sur la porte',x:120,obj:'mot'});}
  if(room==='hall')L.push({id:'cles',name:'Clés',x:262,y:112,obj:'cles'});
  if(room==='gym'){L.push({id:'prof',name:aed().id==='julien'?'M. Cambon':'M. Douence',x:330,c:aed().id==='julien'?C.cambon:C.douence,dir:-1});if(aed().id!=='julien')L.push({id:'board',name:'Tableau',x:150,obj:'board'});}
- if(room==='ulis')L.push({id:'gab',name:'Gabryel',x:200,c:C.gab,dir:-1});
+ if(room==='ulis'&&!(aed().id==='brad'&&G.ev.some(e=>e.k==='yag'&&e.name==='Gabryel'&&(e.s===1||e.s===2))))L.push({id:'gab',name:'Gabryel',x:200,c:C.gab,dir:-1});
  if(room===G.omerRoom&&!G.f.omer)L.push({id:'omer',name:'Omer',x:G.omerX,c:C.omer,dir:-1});
  if(room==='principal')L.push({id:'bureau',name:'Sous le bureau',x:186,obj:'desk'});
  if(room==='couloir2'&&!prog.done.maxens)L.push({id:'max',name:'Maxens',x:300,y:20,c:C.max,dir:-1,ceil:1,range:26});
@@ -288,6 +288,9 @@ function npcs(room){
  dNpcs(room,L);
  // collègues de service
  for(const id of G.duty){const p=colPos(id);if(p.room===room)L.push({id:'col',col:id,name:byId(id).n,x:p.x,c:byId(id),dir:-1});}
+ // personnages : jamais pile devant une porte, et pas les uns sur les autres
+ const used=[];
+ for(const n of L){if(n.obj||n.ceil||n.y!=null||n.col)continue;let x=safeX(room,n.x);for(let k=0;k<6&&used.some(u=>Math.abs(u-x)<22);k++)x=safeX(room,x+24);n.x=x;used.push(x);}
  return L;
 }
 const ITEMS=[{id:'registre',room:'artsRDC',x:298,y:60,label:'Registre d\'appel',col:'#3a6ad8'},{id:'cd',room:'arts1',x:113,y:36,label:'CD de Dalida',col:'#e0e0ff'}];
@@ -298,7 +301,7 @@ function colPos(id){
  const k=AEDS.concat([YANIS]).findIndex(a=>a.id===id);
  const p=poste(G.gm);const slot=Math.floor((G.gm-450)/60);
  let room=p?p[(k+slot)%p.length]:COL_ROOMS[(k*3+slot)%COL_ROOMS.length];
- return {room,x:90+((k*67+slot*31)%(R[room].w-160))};
+ return {room,x:safeX(room,90+((k*67+slot*31)%(R[room].w-160)))};
 }
 
 /* ================== DIRECTION (RONDES) ================== */
@@ -742,13 +745,17 @@ function useDoor(d){
  if(d.gym&&!G.inv.cleGym){say([['','Le gymnase est fermé. Les clés sont à l\'accueil (hall), à certaines heures.']]);return;}
  enterRoom(d.to,d.tx);
 }
+function safeX(room,x){for(const d of R[room].doors){const c=d.x+8;if(Math.abs(x+5-c)<20)x=x+5<c?c-27:c+15;}return clamp(x,20,R[room].w-30);}
 function interactTarget(){
  const cx=P.x+5;
  // bien centré sur une porte : la porte passe avant tout le reste
  for(const d of R[G.room].doors)if(Math.abs(d.x+8-cx)<6&&P.y>FLOOR-30)return {t:'door',d};
  if(aed().id==='yanis'){const qt=qTarget();if(qt)return qt;}
- for(const n of npcs(G.room)){const nx=n.x+5,ny=n.y!=null?n.y:FLOOR-16;
-   if(Math.abs(nx-cx)<(n.range||16)&&(n.ceil||n.lying||n.sit||Math.abs(ny-P.y)<20))return {t:'npc',n};}
+ // le personnage le plus proche passe en premier
+ let best=null,bd=1e9;
+ for(const n of npcs(G.room)){const nx=n.x+5,ny=n.y!=null?n.y:FLOOR-16,dx=Math.abs(nx-cx);
+   if(dx<(n.range||16)&&(n.ceil||n.lying||n.sit||Math.abs(ny-P.y)<20)&&dx<bd){bd=dx;best=n;}}
+ if(best)return {t:'npc',n:best};
  for(const id in G.rm){const s=G.rm[id];if(s.room===G.room&&Math.abs(s.x+5-cx)<16&&P.y>FLOOR-34)return {t:'npc',n:{id}};}
  if(ghostE&&Math.hypot(ghostE.x+7-cx,ghostE.y+10-P.y-8)<42)return {t:'ghost'};
  if(aed().id==='linda'){for(const b of bosses)if(b.hp>0&&Math.abs(b.x+5-cx)<18&&Math.abs(b.y-P.y)<16)return {t:'calin',b};}
@@ -1005,7 +1012,7 @@ function qTalk(n){
    return true;}
  // --- Brad et Gabryel
  if(id==='brad'&&n.id==='gab'&&!q.done){
-   if(!q.tame){say([['Gabryel','AAAAH ! 😱'],['','Gabryel se cache sous la table. Il a peur de Brad. M. Yagoub aura peut-être une idée.']]);return true;}
+   if(!q.tame){say([['Gabryel','AAAAH ! 😱'],['','Gabryel se cache sous la table. Il a peur de Brad.'],['',(()=>{const y=G.ev.find(e=>e.k==='yag'&&e.name==='Gabryel');return y&&y.s===0?`Patience : vers ${fmt(y.t)}, M. Yagoub te demandera au talkie de l'accompagner en ULIS. Ce sera l'occasion.`:'Une mission de M. Yagoub pourrait t\'aider à l\'approcher.';})()]]);return true;}
    if(G.gm-q.lastTry<20){say([['Gabryel','Laisse-moi un peu tranquille… reviens plus tard.']]);return true;}
    q.lastTry=G.gm;persuade('Gabryel','perdu',ok=>{if(ok){q.trust++;showBanner(`Gabryel te fait un peu plus confiance (${q.trust}/3)`,150,'#9ad0ff');if(q.trust>=3)say([['Gabryel','En fait… t\'es gentil, Brad. On est amis ?']],()=>qComplete());}else showBanner('Gabryel recule. Il faudra réessayer plus tard.',150,'#ffb36b');});
    return true;}
