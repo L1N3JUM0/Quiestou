@@ -41,9 +41,27 @@ html,body{margin:0;height:100%;background:#0b0d14;overflow:hidden;touch-action:n
 @media (orientation:portrait){#rot{display:flex}}
 #keypad{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:8px}
 #keypad button{background:#263048;color:#fff;border:1px solid #5a6a90;border-radius:8px;padding:8px 0;font-size:16px}
+*{touch-action:manipulation}
+html,body,#c,#pad,.btn{touch-action:none}
+#menu,#dlg{touch-action:pan-y}
 </style>
 </head>
 <body>
+<script>
+/* iOS : empêche le zoom au double-tap et au pincement (Safari ignore user-scalable=no) */
+(function(){
+ var last=0;
+ document.addEventListener('touchend',function(e){var now=Date.now();if(now-last<350&&!(e.target.closest&&e.target.closest('button,a,.card,input'))){e.preventDefault();}last=now;},{passive:false});
+ ['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault();},{passive:false});});
+ document.addEventListener('dblclick',function(e){e.preventDefault();},{passive:false});
+ document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preventDefault();},{passive:false});
+ // si un zoom est quand même passé, on le remet à 1
+ var vp=document.querySelector('meta[name=viewport]');
+ function reset(){if(window.visualViewport&&window.visualViewport.scale>1.01&&vp){var c=vp.content;vp.content=c.replace(/maximum-scale=[^,]*/,'maximum-scale=1.0');setTimeout(function(){vp.content=c;},300);}}
+ if(window.visualViewport)window.visualViewport.addEventListener('resize',reset);
+})();
+</script>
+
 <canvas id="c"></canvas>
 <div id="ctl">
   <div id="pad"><div data-k="l">◀</div><div data-k="r">▶</div></div>
