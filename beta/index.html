@@ -421,8 +421,8 @@ function newDay(id,mode){
  // événements
  const ev=G.ev;
  ev.push({k:'taig',t:ri(600,950),room:'couloir1',s:0});
- ev.push({k:'fight',t:ri(810,980),room:'cour',quest:1,s:0});
- for(let i=0;i<ri(1,2);i++)ev.push({k:'blesse',t:ri(560,980),room:pick(['cour','hall','couloir1','couloir2']),s:0,x:ri(150,300),c:{skin:pick(SKINS),hair:pick(HAIRS),shirt:pick(SHIRTS),pants:'#334'}});
+ ev.push({k:'fight',t:id==='linda'?930:ri(810,980),room:'cour',quest:1,s:0});
+ for(let i=0;i<ri(1,2);i++){const w=pick(G.infW.filter(w=>w[0]>=575).length?G.infW.filter(w=>w[0]>=575):G.infW);ev.push({k:'blesse',t:Math.max(560,w[0]-ri(10,90)),room:pick(['cour','hall','couloir1','couloir2']),s:0,x:ri(150,300),c:{skin:pick(SKINS),hair:pick(HAIRS),shirt:pick(SHIRTS),pants:'#334'}});}
  if(a.fights)for(let i=0;i<a.fights;i++)ev.push({k:'fight',t:ri(560,1000),room:pick(['cour','hall','couloirRDC','couloir1']),s:0});
  if(id==='melvin')for(let i=0;i<2;i++)ev.push({k:'panne',t:ri(520,980),room:pick(['vie','secretariat','relais']),s:0});
  if(id==='thomas')for(let i=0;i<2;i++)ev.push({k:'permduty',t:ri(540,900),room:'perm',s:0,acc:0});
@@ -1091,6 +1091,7 @@ function qTalk(n){
  // --- Clara : crises de Rose-Line
  if(id==='clara'&&n.id==='col'&&n.col==='rose'){const e=G.ev.find(x=>x.k==='crise'&&x.s===1);if(e){crise(e);return true;}}
  // --- Sufian : Gabryel balance la cachette de Kevin
+ if(id==='linda'&&n.id==='gab'&&!q.done&&!G.inv.poudre&&!G.inv.gateau){say([['Gabryel',G.gm<935?'Naïl et Saïd… ça va chauffer à la récré de 15h30, dans la cour. Mais je t\'ai rien dit.':'La bagarre de 15h30 ? Tu l\'as ratée… Mais je t\'ai rien dit.']]);return true;}
  if(id==='sufian'&&n.id==='gab'&&!q.done){say([['Gabryel',`Kevin ? Je l'ai vu traîner : ${ROOMN(q.kroom)}. Mais je t'ai rien dit.`]]);return true;}
  // --- Thomas : montage chez M. Yagoub, interviews
  if(id==='thomas'&&q.film&&!q.done){
@@ -1147,7 +1148,7 @@ function qStudent(e){
  return false;
 }
 function qBossDown(b){
- if(aed().id==='linda'&&b.ev&&!G.inv.poudre&&!G.q.done&&!G.pick.some(p=>p.id==='poudre'))addPickup({id:'poudre',room:G.room,x:clamp(b.x,20,R[G.room].w-30),y:144,label:'Poudre bizarre (tombée d\'une poche)',emoji:'🧪'});
+ if(aed().id==='linda'&&b.ev&&b.ev.quest&&!G.inv.poudre&&!G.q.done&&!G.pick.some(p=>p.id==='poudre'))addPickup({id:'poudre',room:G.room,x:clamp(b.x,20,R[G.room].w-30),y:144,label:'Poudre bizarre (tombée d\'une poche)',emoji:'🧪'});
 }
 function qYagDone(e){
  const id=aed().id,q=G.q;if(!q)return;
@@ -1231,7 +1232,7 @@ function qLabel(){
  case 'brad':return q.tame?`🤝 Confiance de Gabryel ${q.trust}/3`:'🤝 Gabryel a peur de toi (mission Yagoub)';
  case 'melvin':return q.fixed>=2?'📡 La salle serveur est ouverte (étage direction)':`📡 Pannes réparées ${q.fixed}/2`;
  case 'clara':return `🧯 Crises de Rose-Line évitées ${q.calm}/3`;
- case 'linda':{const L=['poudre','farine','oeuf','levure','chocolat'];return G.inv.gateau?'🍰 Pose le gâteau à la vie scolaire':`🍰 Ingrédients ${L.filter(k=>G.inv[k]).length}/5`;}
+ case 'linda':{const L=['poudre','farine','oeuf','levure','chocolat'];return G.inv.gateau?'🍰 Pose le gâteau à la vie scolaire':`🍰 Ingrédients ${L.filter(k=>G.inv[k]).length}/5`+(G.inv.poudre?'':' · 🧪 Gabryel (ULIS) sait quelque chose');}
  case 'julien':return `🤠 Accessoires de Dadam ${['chapeau','santiags','cheval','colt','veste'].filter(k=>G.inv[k]).length}/5`;
  case 'milouda':return `🫖 Ingrédients ${['menthe','the','theiere','sucre'].filter(k=>G.inv[k]).length}/4`;
  case 'sufian':return '🔎 Retrouver Kevin'+(escHas('kevin')?' → classe relais':'');
@@ -1644,7 +1645,8 @@ function eventsTick(){
    if(e.s===0&&m>=e.t&&busy>=3&&!['rumeur','sortie','evac'].includes(e.k)){e.t=m+12;continue;}
    if(e.k==='ax'){if(e.s===0&&m>=e.t){axAlert(e,m);busy++;}else if((e.s===1||e.s===2)&&m>e.dl)axFail(e);continue;}
    if(e.s===0&&m>=e.t){
-     e.s=1;if(e.k!=='rumeur')busy++;e.dl=m+(e.k==='blesse'?120:e.k==='permduty'?60:e.k==='panne'?40:25);
+     if(e.k==='blesse'){const w=G.infW.find(w=>w[1]>m+5);if(!w){e.s=6;continue;}e.win=w;}
+     e.s=1;if(e.k!=='rumeur')busy++;e.dl=m+(e.k==='blesse'?120:e.k==='permduty'?60:e.k==='panne'?40:25);if(e.k==='blesse')e.dl=Math.max(e.dl,e.win[0]+10);
      if(aed().id==='melvin'&&qDone()&&(e.k==='panne'||e.k==='evac')){e.s=3;showBanner(e.k==='evac'?'📡 Super-TICE coupe l\'alarme incendie. Évacuation validée.':'📡 Super-TICE répare la panne à distance.',170,'#9cf');if(e.k==='evac')badge('evac');continue;}
      if(e.k==='arrest'){e.dl=m+60;G.police={room:'hall',x:290,until:0};showBanner('🚓 La police est au collège pour embarquer Clara ! Trouve-la et cache-la dans le placard du bureau du principal. Un collègue peut attirer la police ailleurs (talkie).',280,'#ff7a7a');continue;}
      if(e.k==='rumeur'){e.s=3;if(G.ev.some(x=>x.k==='sortie'))showBanner('👂 Rumeur : une bagarre est prévue à la sortie, 16h30, au portail.',240,'#ffb36b');continue;}
