@@ -51,6 +51,12 @@ html,body{margin:0;height:100%;background:#0b0d14;overflow:hidden;touch-action:n
 *{touch-action:manipulation}
 html,body,#c,#pad,.btn{touch-action:none}
 #menu,#dlg{touch-action:pan-y}
+#kbd{display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:4px;background:rgba(10,12,22,.8);border:1px solid #f2c14e55;border-radius:8px;padding:4px 10px;font-size:12px;white-space:nowrap;z-index:4}
+#kbd b{color:#f2c14e;font-family:monospace;background:#263048;border-radius:4px;padding:0 4px;margin:0 2px}
+body.kbd #kbd{display:block}
+body.kbd #ctl>*:not(#kbd){display:none!important}
+#dnext .kb{display:none}body.kbd #dnext .kb{display:inline}body.kbd #dnext .tc{display:none}
+body.kbd #dch{counter-reset:opt}body.kbd #dch>button::before{counter-increment:opt;content:counter(opt) ". ";color:#f2c14e;font-weight:700}
 </style>
 </head>
 <body>
@@ -71,6 +77,7 @@ html,body,#c,#pad,.btn{touch-action:none}
 
 <canvas id="c"></canvas>
 <div id="ctl">
+<div id="kbd"><b>← →</b> déplacer <b>↑</b> sauter <b>V</b> sifflet <b>Ctrl</b> action <b>T</b> talkie <b>S</b> atout <b>R</b> récompense <b>Entrée</b> dialogues <b>1-4</b> choix</div>
   <div id="pad"><div data-k="l">◀</div><div data-k="r">▶</div></div>
   <div class="btn sm" id="bT" data-k="t">📻<small>talkie</small></div>
   <div class="btn sm" id="bR" data-k="r"><span id="bRi">★</span><small id="bRl"></small></div>
@@ -79,7 +86,7 @@ html,body,#c,#pad,.btn{touch-action:none}
   <div class="btn" id="bB" data-k="b">🎵<small>sifflet</small></div>
   <div class="btn" id="bA" data-k="a">▲<small>saut</small></div>
 </div>
-<div id="dlg"><div id="dwho"></div><div id="dtxt"></div><div id="dch"></div><div id="dnext">touche pour continuer ▸</div></div>
+<div id="dlg"><div id="dwho"></div><div id="dtxt"></div><div id="dch"></div><div id="dnext"><span class="tc">touche pour continuer ▸</span><span class="kb">Entrée ▸</span></div></div>
 <div id="menu"></div>
 <div id="rot">📱↻<br><br>Tourne ton téléphone<br>en mode paysage</div>
 <script>
@@ -502,9 +509,17 @@ pad.addEventListener('pointermove',e=>{if(K.l||K.r)padFrom(e);});
 document.querySelectorAll('.btn').forEach(el=>{const k=el.dataset.k==='r'?'rw':el.dataset.k;
  el.addEventListener('pointerdown',e=>{e.preventDefault();press(k);el.classList.add('on');});
  ['pointerup','pointercancel','pointerleave'].forEach(t=>el.addEventListener(t,()=>{K[k]=0;el.classList.remove('on');}));});
-const KEYS={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',' ':'a',z:'a',w:'a',x:'b',c:'b',t:'t',s:'s',r:'rw'};
-addEventListener('keydown',e=>{const k=KEYS[e.key];if(k){e.preventDefault();if(dlgOpen()&&dlg.dataset.mode==='say'&&(k==='a'||k==='u')){nextLine();return;}press(k);}});
-addEventListener('keyup',e=>{const k=KEYS[e.key];if(k)K[k]=0;});
+const KEYS={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'a',v:'b',Control:'u',t:'t',s:'s',r:'rw'};
+const keyOf=e=>KEYS[e.key.length===1?e.key.toLowerCase():e.key];
+addEventListener('keydown',e=>{
+ document.body.classList.add('kbd');
+ if(dlgOpen()&&dlg.dataset.mode==='choose'&&/^[1-9]$/.test(e.key)){const b=dCh.querySelectorAll('button')[+e.key-1];if(b&&!b.disabled){e.preventDefault();b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));}return;}
+ if(dlgOpen()&&dlg.dataset.mode==='say'&&(e.key==='Enter'||e.key===' '||e.key==='Control'||e.key==='ArrowUp')){e.preventDefault();if(!e.repeat)nextLine();return;}
+ const k=keyOf(e);if(k){e.preventDefault();press(k);}});
+addEventListener('keyup',e=>{const k=keyOf(e);if(k)K[k]=0;});
+// clavier détecté (ordinateur) : légende des touches ; écran tactile : boutons à l'écran
+if(matchMedia('(hover:hover) and (pointer:fine)').matches)document.body.classList.add('kbd');
+addEventListener('touchstart',()=>document.body.classList.remove('kbd'),{passive:true});
 
 /* ================== DIALOGUES ================== */
 const dlg=$('#dlg'),dWho=$('#dwho'),dTxt=$('#dtxt'),dCh=$('#dch'),dNext=$('#dnext');
