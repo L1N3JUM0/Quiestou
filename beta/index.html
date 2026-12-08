@@ -64,7 +64,7 @@ body.kbd #dch{counter-reset:opt}body.kbd #dch>button::before{counter-increment:o
 /* iOS : empêche le zoom au double-tap et au pincement (Safari ignore user-scalable=no) */
 (function(){
  var last=0;
- document.addEventListener('touchend',function(e){var now=Date.now();if(now-last<350&&!(e.target.closest&&e.target.closest('button,a,.card,input'))){e.preventDefault();}last=now;},{passive:false});
+ document.addEventListener('touchend',function(e){var now=Date.now();if(now-last<350&&!(e.target.closest&&e.target.closest('button,a,.card,input,textarea'))){e.preventDefault();}last=now;},{passive:false});
  ['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault();},{passive:false});});
  document.addEventListener('dblclick',function(e){e.preventDefault();},{passive:false});
  document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preventDefault();},{passive:false});
@@ -141,9 +141,10 @@ const EGGS=[['cafe5','Caféinomane (5 cafés dans la journée)'],['perm30','Chou
 
 /* ================== SAUVEGARDE ================== */
 const SKEY='chouff_beta_v2';
-const defProg=()=>({done:{},eggs:{},items:{},badges:{},aedq:{},daily:{},annex:{},chillChars:{},speed:1,segpa:0,plante:0,bonusHp:0,days:0,chillDone:0,hardDone:0,day:null,seenDisc:0});
+const defProg=()=>({done:{},eggs:{},items:{},badges:{},aedq:{},daily:{},annex:{},chillChars:{},speed:1,stats:{},lastExport:0,segpa:0,plante:0,bonusHp:0,days:0,chillDone:0,hardDone:0,day:null,seenDisc:0});
 let prog=(()=>{try{return Object.assign(defProg(),JSON.parse(localStorage.getItem(SKEY)||'{}'));}catch(e){return defProg();}})();
 function save(){try{localStorage.setItem(SKEY,JSON.stringify(prog));}catch(e){}}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch(e){}
 
 /* ================== HORAIRES ================== */
 const PER=[[450,480,'Accueil',1],[480,533,'M1',0],[533,537,'Intercours',2],[537,590,'M2',0],[590,605,'Récré',3],[605,658,'M3',0],[658,662,'Intercours',2],[662,715,'M4',0],[715,805,'Pause méridienne',3],[805,863,'S1',0],[863,867,'Intercours',2],[867,920,'S2',0],[920,935,'Récré',3],[935,988,'S3',0],[988,992,'Intercours',2],[992,1043,'S4',0],[1043,1051,'Sortie',3]];
@@ -518,6 +519,7 @@ document.querySelectorAll('.btn').forEach(el=>{const k=el.dataset.k==='r'?'rw':e
 const KEYS={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'a',v:'b',Control:'u',t:'t',s:'s',r:'rw'};
 const keyOf=e=>KEYS[e.key.length===1?e.key.toLowerCase():e.key];
 addEventListener('keydown',e=>{
+ if(e.target&&/^(TEXTAREA|INPUT)$/.test(e.target.tagName))return;
  document.body.classList.add('kbd');
  if(dlgOpen()&&dlg.dataset.mode==='choose'&&/^[1-9]$/.test(e.key)){const b=dCh.querySelectorAll('button')[+e.key-1];if(b&&!b.disabled){e.preventDefault();b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));}return;}
  if(dlgOpen()&&dlg.dataset.mode==='say'&&(e.key==='Enter'||e.key===' '||e.key==='Control'||e.key==='ArrowUp')){e.preventDefault();if(!e.repeat)nextLine();return;}
@@ -1984,11 +1986,77 @@ function menuTitle(){
  const m=$('#menu');m.style.display='flex';const nb=Object.keys(prog.done).length;
  m.innerHTML=`<div class="box"><h1>CHOUFF <span class="beta">BÊTA V2</span></h1><p><b>La Journée au collège Paul Gaulthier</b></p><p>Survis jusqu'à 17h30. Reste à ton poste. Ne craque pas.</p>
  <div style="margin-top:10px">${prog.day?'<button class="mbtn" id="mCont">▶ Continuer ('+fmt(prog.day.gm)+(prog.day.mode==='hard'?', Hardcore':'')+')</button><br>':''}<button class="mbtn" id="mNew">☀️ Nouvelle journée</button><br><button class="mbtn" id="mTro">🏆 Trophées (${nb}/${QUESTS.length})</button><button class="mbtn" id="mAbout">ℹ️ À propos</button></div>
- <p style="margin-top:8px;opacity:.6">Version bêta – progression séparée de la V1 · Journées terminées : ${prog.days}</p></div>`;
+ <br><button class="mbtn" id="mStats">📊 Statistiques</button><button class="mbtn" id="mSave">💾 Sauvegarde</button>
+ ${saveReminder()}<p style="margin-top:8px;opacity:.6">Version bêta – progression séparée de la V1 · Journées terminées : ${prog.days}</p></div>`;
+ $('#mStats').onclick=menuStats;$('#mSave').onclick=menuSave;
  if(prog.day)$('#mCont').onclick=()=>{goFull();G=prog.day;if(!byId(G.aed))G.aed='rose';for(const e of G.ev){if((e.k==='taig'||e.k==='fight')&&e.s===2){e.s=1;e.dl=G.gm+15;}}startPlay(false);};
  $('#mNew').onclick=()=>{goFull();menuMode();};
  $('#mTro').onclick=menuTrophies;
  $('#mAbout').onclick=()=>{m.innerHTML=`<div class="box"><h1>À PROPOS</h1><div class="disc">${DISCLAIMER}</div><p>Version bêta V2 – lots 1 à 4.</p><button class="mbtn" id="mBack">↩ Retour</button></div>`;$('#mBack').onclick=menuTitle;};
+}
+/* ================== STATISTIQUES ================== */
+function recordStats(ok,reason){
+ if(G.statsDone)return;G.statsDone=1;
+ const S=prog.stats=prog.stats||{};const add=(k,v)=>{S[k]=(S[k]||0)+(v||0);};
+ add('games',1);add(G.mode==='hard'?'hard':'chill',1);
+ if(reason==='vire')add('fired',1);else if(reason==='lache')add('lache',1);else if(ok)add('wins',1);else add('crack',1);
+ if(ok&&G.mode==='hard')add('hardWins',1);
+ add('perm',G.perm);add('calmed',G.calmed);add('helped',G.helped);add('souff',G.souff);add('cafes',G.cafes);add('joutes',G.persWins);
+ add('minutes',Math.max(0,Math.round(G.gm-450)));add('enigmes',(G.daily||[]).filter(d=>d.s===1).length);add('missions',missionsToday().length);
+ add('badgesWon',G.badgesToday.length);if(G.q&&G.q.done)add('quests',1);
+ S.bestPerm=Math.max(S.bestPerm||0,G.perm);
+ S.byAed=S.byAed||{};const b=S.byAed[G.aed]=S.byAed[G.aed]||{g:0,w:0};b.g++;if(ok&&reason!=='vire')b.w++;
+}
+function menuStats(){
+ const S=prog.stats||{},m=$('#menu'),n=k=>S[k]||0,g=n('games');
+ const h=Math.floor(n('minutes')/60);
+ const fav=Object.entries(S.byAed||{}).sort((a,b)=>b[1].g-a[1].g);
+ const tile=(v,l)=>`<div style="background:#1c2236;border:1px solid #3a4466;border-radius:8px;padding:6px 4px"><div style="font-size:20px;font-weight:bold;color:#f2c14e">${v}</div><div style="font-size:11px;opacity:.8">${l}</div></div>`;
+ m.innerHTML=`<div class="box"><h1>📊 STATISTIQUES</h1>
+ ${g?`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0">
+ ${tile(g,'journées jouées')}${tile(g?Math.round(100*(n('wins')+n('lache'))/g)+' %':'–','de réussite')}${tile(n('wins'),'tenues jusqu\'à 17h30')}${tile(n('hardWins'),'victoires Hardcore')}
+ ${tile(n('crack'),'craquages')}${tile(n('fired'),'renvois (Nahon)')}${tile(n('lache'),'journées lâchées')}${tile(h+' h '+String(n('minutes')%60).padStart(2,'0'),'de surveillance')}
+ ${tile(n('perm'),'élèves en perm')}${tile(S.bestPerm||0,'record de perm')}${tile(n('calmed'),'élèves calmés')}${tile(n('helped'),'élèves aidés')}
+ ${tile(n('souff'),'soufflantes')}${tile(n('cafes'),'cafés')}${tile(n('joutes'),'joutes gagnées')}${tile(n('enigmes'),'énigmes du jour')}
+ ${tile(n('missions'),'missions réussies')}${tile(n('quests'),'quêtes perso réussies')}${tile(n('badgesWon'),'badges gagnés')}${tile(Object.keys(prog.badges).length+'/'+BADGES.length,'badges différents')}</div>
+ <p><b>Par AED</b> : ${fav.map(([id,v])=>`${byId(id)?byId(id).n:id} ${v.w}/${v.g}`).join(' · ')}</p>`
+ :'<p>Aucune journée terminée pour l\'instant. Les statistiques se remplissent à la fin de chaque journée.</p>'}
+ <button class="mbtn" id="mBack">↩ Retour</button></div>`;
+ $('#mBack').onclick=menuTitle;
+}
+/* ================== SAUVEGARDE ================== */
+const encodeSave=()=>'CHOUFF2:'+btoa(unescape(encodeURIComponent(JSON.stringify(prog))));
+function decodeSave(t){t=(t||'').trim();
+ let j;if(t.startsWith('CHOUFF2:'))j=decodeURIComponent(escape(atob(t.slice(8).replace(/\s/g,''))));else if(t.startsWith('{'))j=t;else return null;
+ const o=JSON.parse(j);if(!o||typeof o!=='object'||!o.done||!o.badges)return null;return o;}
+function saveReminder(){const d=prog.lastExport?Math.floor((Date.now()-prog.lastExport)/864e5):null;
+ if(!prog.days)return '';if(d===null)return '<p style="color:#ffd166">💾 Pense à faire une copie de ta progression (menu Sauvegarde).</p>';
+ return d>=7?`<p style="color:#ffd166">💾 Dernière copie de sauvegarde il y a ${d} jours.</p>`:'';}
+function menuSave(msg){
+ const m=$('#menu');const last=prog.lastExport?new Date(prog.lastExport).toLocaleDateString('fr-FR'):'jamais';
+ m.innerHTML=`<div class="box"><h1>💾 SAUVEGARDE</h1>
+ <p style="font-size:13px">Ta progression est enregistrée automatiquement dans ce navigateur. Mais si tu vides le navigateur, changes de téléphone ou ne joues pas pendant longtemps (iPhone), elle peut disparaître. Fais une copie de temps en temps. Dernière copie : <b>${last}</b>.</p>
+ ${msg?`<p style="color:${msg[0]==='✅'?'#7CFC9A':'#ff7a7a'}"><b>${msg}</b></p>`:''}
+ <button class="mbtn" id="sFile">📥 Télécharger ma sauvegarde</button><button class="mbtn" id="sCopy">📋 Copier le code</button><br>
+ <button class="mbtn" id="sLoadF">📤 Charger un fichier</button><button class="mbtn" id="sPaste">⌨️ Coller un code</button>
+ <input type="file" id="sInput" accept=".json,.txt,application/json,text/plain" style="display:none">
+ <div id="sZone"></div>
+ <button class="mbtn" id="mBack">↩ Retour</button></div>`;
+ const done=()=>{prog.lastExport=Date.now();save();};
+ $('#sFile').onclick=async()=>{const d=new Date().toISOString().slice(0,10),f=new File([encodeSave()],`chouff-sauvegarde-${d}.txt`,{type:'text/plain'});
+   if(navigator.canShare&&navigator.canShare({files:[f]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){try{await navigator.share({files:[f],title:'Sauvegarde Chouff'});done();menuSave('✅ Sauvegarde exportée.');}catch(e){}return;}
+   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();done();menuSave('✅ Fichier téléchargé : '+f.name);};
+ $('#sCopy').onclick=async()=>{const c=encodeSave();let ok=false;try{await navigator.clipboard.writeText(c);ok=true;}catch(e){}
+   done();menuSave(ok?'✅ Code copié. Colle-le dans tes notes ou envoie-le-toi par message.':'✅ Copie le code ci-dessous et garde-le précieusement.');
+   if(!ok){$('#sZone').innerHTML=`<textarea readonly style="width:90%;height:70px;font-size:10px">${c}</textarea>`;$('#sZone textarea').select();}};
+ const load=t=>{let o=null;try{o=decodeSave(t);}catch(e){}
+   if(!o){menuSave('❌ Ce n\'est pas une sauvegarde Chouff valide.');return;}
+   const z=$('#sZone');z.innerHTML=`<p>Sauvegarde trouvée : <b>${o.days||0} journées</b>, ${Object.keys(o.done||{}).length} trophées, ${Object.keys(o.badges||{}).length} badges.<br>Elle va <b>remplacer</b> ta progression actuelle (${prog.days} journées).</p><button class="mbtn" id="sOk">✔ Remplacer</button><button class="mbtn" id="sNo">Annuler</button>`;
+   $('#sOk').onclick=()=>{prog=Object.assign(defProg(),o);save();menuSave('✅ Sauvegarde chargée !');};$('#sNo').onclick=()=>menuSave();};
+ $('#sLoadF').onclick=()=>$('#sInput').click();
+ $('#sInput').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>load(r.result);r.readAsText(f);};
+ $('#sPaste').onclick=()=>{$('#sZone').innerHTML=`<textarea id="sTxt" placeholder="Colle ici ton code CHOUFF2:…" style="width:90%;height:70px;font-size:11px"></textarea><br><button class="mbtn" id="sGo">Charger ce code</button>`;$('#sGo').onclick=()=>load($('#sTxt').value);};
+ $('#mBack').onclick=menuTitle;
 }
 function menuMode(){
  const m=$('#menu');
@@ -2028,7 +2096,7 @@ function endDay(ok,reason){
  paused=true;$('#ctl').style.display='none';dlg.style.display='none';
  const a=aed();let unlocked='';
  if(ok){prog.days++;if(G.mode==='chill'){const before=speedUnlocked();prog.chillChars=prog.chillChars||{};prog.chillChars[aed().id]=1;if(!before&&speedUnlocked())unlocked+='<p style="color:#ffd166"><b>⏱️ Vitesse du temps débloquée (choix au début de la journée) !</b></p>';}if(G.mode==='chill'&&!prog.chillDone){prog.chillDone=1;unlocked+='<p style="color:#ffd166"><b>🔥 Mode Hardcore débloqué !</b></p>';}if(G.mode==='hard')prog.hardDone=1;}
- prog.day=null;save();
+ prog.day=null;recordStats(ok,reason);save();
  if(reason==='lache')badge('lacheur');
  if(ok&&reason!=='lache'){if(!G.souff)badge('zero');if(!G.nahonSeen)badge('nonahon');if(G.perm>=10&&!G.injust)badge('juste');if(G.mode==='hard')badge('hard');}
  const bt=G.badgesToday.map(id=>{const b=BADGES.find(x=>x[0]===id);return b[1]+' '+b[2];});
