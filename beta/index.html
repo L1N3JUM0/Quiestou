@@ -603,7 +603,7 @@ function useStar(){
 }
 
 /* ================== INTERACTIONS ================== */
-function talk(n){if(n.id==='cef'&&cefLeave())return;if(escortGuard(n))return;if(arrestTalk(n))return;if(n.id==='daily'){dTalk(n);return;}if(dIntercept(n))return;if(axIntercept(n))return;if(react(n))return;if(qTalk(n))return;talkBase(n);}
+function talk(n){if(escortGuard(n))return;if(n.id==='cef'&&cefLeave())return;if(arrestTalk(n))return;if(n.id==='daily'){dTalk(n);return;}if(dIntercept(n))return;if(axIntercept(n))return;if(react(n))return;if(qTalk(n))return;talkBase(n);}
 function talkBase(n){
  const a=aed();
  switch(n.id){
@@ -1642,7 +1642,7 @@ function eventsTick(){
  const m=G.gm;
  let busy=G.ev.filter(x=>(x.s===1||x.s===2)&&x.k!=='rumeur').length;
  for(const e of G.ev){
-   if(e.s===0&&m>=e.t&&busy>=3&&!['rumeur','sortie','evac'].includes(e.k)){e.t=m+12;continue;}
+   if(e.s===0&&m>=e.t&&busy>=3&&!e.quest&&!['rumeur','sortie','evac','crise'].includes(e.k)){e.t=m+12;continue;}
    if(e.k==='ax'){if(e.s===0&&m>=e.t){axAlert(e,m);busy++;}else if((e.s===1||e.s===2)&&m>e.dl)axFail(e);continue;}
    if(e.s===0&&m>=e.t){
      if(e.k==='blesse'){const w=G.infW.find(w=>w[1]>m+5);if(!w){e.s=6;continue;}e.win=w;}
