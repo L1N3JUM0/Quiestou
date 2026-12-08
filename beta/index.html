@@ -267,6 +267,8 @@ const C={
 function infOpen(){return G.infW.some(w=>G.gm>=w[0]&&G.gm<w[1]);}
 function npcs(room){
  const L=[],m=G.gm;
+ if(room==='couloir1')L.push({id:'amadou',name:'M. Amadou',x:safeX('couloir1',640),c:TEACH.amadou.c,dir:-1});
+ if(room==='vie')L.push({id:'chocos',name:'Chocolats',x:172,obj:'chocos'});
  if(room==='vie'){L.push({id:'cafe',name:'Café',x:250,obj:'cafe'});L.push({id:'panneau',name:'Panneau',x:80,obj:'panneau'});L.push({id:'chargeur',name:'Chargeur',x:200,obj:'chargeur'});}
  if(room==='secretariat')L.push({id:'maryl',name:'Marylène',x:200,c:C.maryl,dir:-1});
  if(room==='infirmerie'){if(infOpen())L.push({id:'maryse',name:'Maryse',x:220,c:C.maryse,dir:-1});else L.push({id:'mot',name:'Mot sur la porte',x:120,obj:'mot'});}
@@ -601,7 +603,7 @@ function useStar(){
 }
 
 /* ================== INTERACTIONS ================== */
-function talk(n){if(escortGuard(n))return;if(arrestTalk(n))return;if(n.id==='daily'){dTalk(n);return;}if(dIntercept(n))return;if(axIntercept(n))return;if(react(n))return;if(qTalk(n))return;talkBase(n);}
+function talk(n){if(n.id==='cef'&&cefLeave())return;if(escortGuard(n))return;if(arrestTalk(n))return;if(n.id==='daily'){dTalk(n);return;}if(dIntercept(n))return;if(axIntercept(n))return;if(react(n))return;if(qTalk(n))return;talkBase(n);}
 function talkBase(n){
  const a=aed();
  switch(n.id){
@@ -618,6 +620,17 @@ function talkBase(n){
    if(keysOpen()){G.inv.cleGym=1;say([['Accueil','Tu prends les clés du gymnase. 🗝️']]);}
    else say([['Accueil','Le tableau des clés est fermé. Clés du gymnase disponibles de 8h à 11h et de 13h25 à 16h.']]);break;
  case 'prof':penalty();break;
+ case 'amadou':
+   if(a.id==='aimad')say(pick([[['M. Amadou','Alors Aimad, la CAN ? Le Sénégal, c\'est une autre planète. 🇸🇳'],['Aimad','Le Maroc va tout rafler, tu vas voir. 🇲🇦'],['M. Amadou','Le Maroc, c\'est très joli… pour les vacances.']],
+     [['M. Amadou','Aimad ! Tu veux que je te prête un maillot du Sénégal ? Pour apprendre à gagner.'],['Aimad','Garde-le, il te portera chance pour regarder le Maroc à la télé.']],
+     [['Aimad','Ta chemise, c\'est le drapeau ou le maillot ?'],['M. Amadou','Les deux. Et le Maroc, il est où, le maillot ? Au pressing ?']]]));
+   else say([['M. Amadou',pick(['Technologie, première règle : si ça ne marche pas, on débranche et on rebranche.','Vert, jaune, rouge : la tenue réglementaire du lundi. Et du mardi. Et des autres jours.','Mes élèves ont fabriqué un robot. Il a fugué en perm.','Si tu vois passer une imprimante 3D, elle est à moi.'])]]);
+   break;
+ case 'chocos':{const fem=['rose','clara','linda','milouda'].includes(a.id);
+   if(a.id==='linda'&&G.q&&!G.q.done&&!G.inv.chocolat&&!G.inv.gateau){say([['','Une boîte de chocolats des Champs-Élysées. Un mot de M. Nahon : « Comme ça, ça vous fait voyager ! »'],['Linda','Parfait pour le gâteau magique. Je prends le plus gros. 🍫']],()=>{G.inv.chocolat=1;});break;}
+   if(!G.f.choco){G.f.choco=1;say([['','Une boîte de chocolats des Champs-Élysées. Un mot de M. Nahon : « Comme ça, ça vous fait voyager ! »'],[a.n,pick(['Paris en une bouchée. Le voyage scolaire le moins cher de l\'histoire.','Un chocolat, et me voilà sur les Champs. Sans le périph\'.'])]],()=>{heal(1);showBanner('🍫 Petit voyage aux Champs-Élysées : +1 cœur',150,'#7CFC9A');});}
+   else say([['','Il reste un fond de boîte… Un deuxième mot de M. Nahon est collé dessous :'],['Post-it',fem?'« Pensez aux collègues. Tout le monde doit voyager. »':'« N\'abuse pas trop des chocolats. »']]);
+   break;}
  case 'board':statsBoard();break;
  case 'yagstu':{const e=n.ev;
    if(e.m==='turbulent')persuade(e.name,'turbulent',ok=>{if(ok){e.s=2;escAdd({c:e.c,x:P.x-14,to:'adjoint',ei:G.ev.indexOf(e),name:e.name});showBanner(e.name+' te suit. Direction le bureau de M. Yagoub (étage direction).',170,'#9ad0ff');}else showBanner(e.name+' t\'envoie balader. Réessaie.',150,'#ffb36b');});
@@ -911,7 +924,12 @@ function yagDone(e){
 }
 
 /* ================== BADGES ================== */
-const BADGES=[['gardien','🧤','Gardien de but','Battre le prof d\'EPS aux penaltys'],['maryse','💉','Ami de Maryse','Être soigné 2 fois par Maryse dans la journée'],
+function cefLeave(){const a=aed();
+   if(!hard()&&G.q&&G.q.done){const fem=['rose','clara','linda','milouda'].includes(a.id);
+     say([['M. Cefalielo',LEAVE_TXT[a.id]||'Beau travail aujourd\'hui.'],['M. Cefalielo','Tu veux prendre ta journée ? Je te couvre.']],()=>choose('M. Cefalielo','Prendre ta journée ? La partie se termine tout de suite, avec la mention « '+(fem?'Lâcheuse':'Lâcheur')+' ».',['Oui, je rentre','Non, je reste'],i=>{if(i===0)endDay(true,'lache');else say([['M. Cefalielo','Courageux. Ou inconscient.']]);}));return true;}
+ return false;}
+const LEAVE_TXT={aimad:'Une équipe montée en une matinée, avec M. Boussat dans les buts. Zidane serait fier.',rose:'Un clan viking complet. Par Odin, tu as mérité ton après-midi.',thomas:'Ton court-métrage, je l\'ai regardé trois fois. Cannes t\'attend.',brad:'Gabryel ne jure plus que par toi. Même moi, je n\'y étais jamais arrivé.',melvin:'Le serveur ne hante plus personne. Super-TICE a droit au repos.',clara:'Rose-Line est apaisée. C\'est un exploit diplomatique.',linda:'Je ne sais pas ce qu\'il y avait dans ce gâteau, mais la direction est toute douce.',julien:'Dadam a son cheval, son colt et son chapeau. Le Far West se passera de toi cet après-midi.',milouda:'Ce thé à la menthe… le meilleur du département.',sufian:'Kevin est retrouvé. Sans toi, il serait encore dans la nature.',yanis:'Tes stickers de l\'OM ? Je n\'ai rien vu. File avant que M. Nahon les voie.'};
+const BADGES=[['lacheur','🏃','Lâcheur','Prendre sa journée après avoir fini sa quête perso'],['gardien','🧤','Gardien de but','Battre le prof d\'EPS aux penaltys'],['maryse','💉','Ami de Maryse','Être soigné 2 fois par Maryse dans la journée'],
  ['nonahon','👻','Jamais croisé Nahon','Finir une journée sans que M. Nahon te voie'],['zero','😇','Zéro soufflante','Finir une journée sans soufflante'],
  ['evac','🚨','Évacuation éclair','Réussir l\'exercice d\'évacuation'],['yagoub','📋','Bras droit','Réussir 2 missions de M. Yagoub dans la journée'],
  ['juste','⚖️','Juste','Finir avec 10 élèves en perm et aucune injustice'],['boussole','🧭','Boussole','Aider 5 élèves perdus dans la journée'],
@@ -926,11 +944,11 @@ function shareCard(ok,reason){
  const gr=g.createLinearGradient(0,0,0,1350);gr.addColorStop(0,'#1b2340');gr.addColorStop(1,'#07080d');g.fillStyle=gr;g.fillRect(0,0,1080,1350);
  g.textAlign='center';g.fillStyle='#7a1f1f';g.font='bold 104px system-ui,sans-serif';g.fillText('CHOUFF',546,126);g.fillStyle='#f2c14e';g.fillText('CHOUFF',540,120);
  g.fillStyle='#fff';g.font='bold 32px system-ui,sans-serif';g.fillText('La Journée au collège Paul Gaulthier',540,172);
- const sc=sceneCanvas(reason?false:ok,reason);g.imageSmoothingEnabled=false;g.fillStyle='#f2c14e';g.fillRect(56,206,968,548);g.drawImage(sc,60,210,960,540);
+ const sc=sceneCanvas(reason==='vire'?false:ok,reason);g.imageSmoothingEnabled=false;g.fillStyle=G.mode==='hard'?'#8a0f0f':'#f2c14e';g.fillRect(56,206,968,548);g.drawImage(sc,60,210,960,540);
  const a=aed();g.textAlign='left';
  g.fillStyle='#f2c14e';g.font='bold 58px system-ui,sans-serif';g.fillText(a.n,60,830);
  g.fillStyle=reason==='vire'?'#ff7a7a':ok?'#7CFC9A':'#ff7a7a';g.font='bold 40px system-ui,sans-serif';
- g.fillText(reason==='vire'?'Viré à '+fmt(G.gm)+' !':ok?'A tenu jusqu\'à 17h30':'Craquage à '+fmt(G.gm),60,884);
+ g.fillText(reason==='vire'?'Viré à '+fmt(G.gm)+' !':reason==='lache'?'Parti'+(['rose','clara','linda','milouda'].includes(a.id)?'e':'')+' à '+fmt(G.gm)+' – mention '+(['rose','clara','linda','milouda'].includes(a.id)?'Lâcheuse':'Lâcheur'):ok?'A tenu jusqu\'à 17h30':'Craquage à '+fmt(G.gm),60,884);
  g.textAlign='right';g.fillStyle='#9ad0ff';g.font='34px system-ui,sans-serif';g.fillText((G.mode==='hard'?'Hardcore 🔥':'Chill 😎')+` · ${G.perm} en perm · ${G.souff} soufflante${G.souff>1?'s':''}`,1020,884);
  g.textAlign='left';g.fillStyle='#f2c14e';g.font='bold 36px system-ui,sans-serif';g.fillText('Missions réussies',60,950);
  g.fillStyle='#fff';g.font='29px system-ui,sans-serif';
@@ -1060,7 +1078,7 @@ function qTalk(n){
    q.lastTry=G.gm;persuade('Gabryel','timide',ok=>{if(ok){q.trust++;showBanner(`Gabryel te fait un peu plus confiance (${q.trust}/3)`,150,'#9ad0ff');if(q.trust>=3)say([['Gabryel','En fait… t\'es gentil, Brad. On est amis ?']],()=>qComplete());}else showBanner('Gabryel recule. Il faudra réessayer plus tard.',150,'#ffb36b');});
    return true;}
  // --- Linda : chocolat de Julien
- if(id==='linda'&&n.id==='col'&&n.col==='julien'&&!G.inv.chocolat&&!q.done){say([['Julien','Du chocolat pour un gâteau magique ? Tiens, ma réserve secrète. 🍫']],()=>{G.inv.chocolat=1;});return true;}
+ if(id==='linda'&&n.id==='col'&&n.col==='julien'&&!G.inv.chocolat&&!q.done){say([['Julien','Du chocolat ? M. Nahon a offert une boîte des Champs-Élysées. Elle est à la vie scolaire. Comme ça, ça te fait voyager. 😄']]);return true;}
  // --- Linda : cuisson en SEGPA
  if(id==='linda'&&(n.id==='four'||(n.id==='menu'&&!prog.segpa))&&!q.done&&(G.inv.gateau||['poudre','farine','oeuf','levure','chocolat'].some(k=>G.inv[k]))){
    const need=['poudre','farine','oeuf','levure','chocolat'],miss=need.filter(k=>!G.inv[k]);
@@ -1248,6 +1266,8 @@ const THOMAS_IMG=new Image();THOMAS_IMG.src='img/thomas.jpg';
 /* ================== ÉNIGMES DU JOUR ================== */
 const TEACH={lefort:{n:'Mme Lefort',c:{skin:'#efc9a8',hair:'#7a3a1a',shirt:'#3a8a6a',pants:'#333',long:1,glasses:1}},garnier:{n:'M. Garnier',c:{skin:'#e8c4a0',hair:'#555',shirt:'#8a6a3a',pants:'#2a2a3a',glasses:1}},
  benali:{n:'Mme Benali',c:{skin:'#c99a6a',hair:'#1a1008',shirt:'#a03a6a',pants:'#2a2a3a',long:1}},rousseau:{n:'M. Rousseau',c:{skin:'#f1c9a5',hair:'#c9a050',shirt:'#3a5aa0',pants:'#222',beard:'#c9a050'}},
+ folle:{n:'Mme Folle',c:{skin:'#efc9a8',hair:'#3a2a1a',shirt:'#c84a8a',pants:'#2a2a3a',long:1,glasses:1}},saffay:{n:'Mme Saffay',c:{skin:'#f1cfb0',hair:'#a0602a',shirt:'#5a7ab0',pants:'#333',long:1}},
+ amadou:{n:'M. Amadou',c:{skin:'#5a3a24',hair:'#111',shirt:'#1e9a4a',pants:'#e8c020',hat:'#d02a2a'}},
  chef:{n:'Chef de cuisine',c:{skin:'#e8c4a0',hair:'#fff',shirt:'#f4f4f4',pants:'#333',hat:'#fff'}}};
 const DAILY=[
  {id:'tel',name:'Le téléphone de Lina',kind:'fetch',who:'Lina',item:['📱','Téléphone de Lina'],ask:'Mon téléphone ! Je l\'ai perdu… je crois que c\'est ',thanks:'Mon téléphone ! Merci, merci !'},
@@ -1256,10 +1276,10 @@ const DAILY=[
  {id:'cles',name:'Les clés de Mme Lefort',kind:'fetch',who:'lefort',item:['🔑','Clés de Mme Lefort'],ask:'Je suis enfermée dehors ! Mes clés sont tombées quelque part… ',thanks:'Mes clés ! Je vous dois un café.'},
  {id:'lunettes',name:'Les lunettes de M. Garnier',kind:'fetch',who:'garnier',item:['👓','Lunettes de M. Garnier'],ask:'Je ne vois plus rien sans mes lunettes. Je les ai posées… ',thanks:'Ah ! Je vous vois enfin. Vous avez une vraie tête de surveillant.'},
  {id:'ballon',name:'Le ballon sur le préau',kind:'fetch',who:'Noah',item:['⚽','Ballon de Noah'],fixed:['cour',446,104],giverRoom:'cour',ask:'Mon ballon est coincé tout là-haut, sur le préau de la cour ! ',thanks:'Le ballon ! Promis, plus contre le mur.'},
- {id:'tableau',name:'L\'équation de Mme Benali',kind:'quiz',who:'benali',q:'Petit défi : 3x + 5 = 20. Combien vaut x ?',opts:['3','5','15','25'],ok:1},
+ {id:'tableau',name:'L\'équation de Mme Folle',kind:'quiz',who:'folle',q:'Petit défi : 3x + 5 = 20. Combien vaut x ?',opts:['3','5','15','25'],ok:1},
  {id:'rebus',name:'Le rébus du tableau',kind:'quiz',who:'Tableau',obj:'board',q:'Rébus laissé au tableau : 🐱 CHAT + 🍯 POT = ?',opts:['Chapeau','Chaton','Chameau','Potage'],ok:0},
  {id:'mot',name:'Le mot d\'absence de Rayan',kind:'quiz',who:'Rayan',q:'« Rayan était malade le 31 février. Signé : Ma mère. » Qu\'est-ce qui cloche ?',opts:['La date','Le prénom','Rien du tout','La signature est trop jolie'],ok:0},
- {id:'conjug',name:'La conjugaison de M. Rousseau',kind:'quiz',who:'rousseau',q:'Complète : « Si j\'… su, je serais venu. »',opts:['aurais','avais','avait','aurai'],ok:1},
+ {id:'conjug',name:'La conjugaison de Mme Saffay',kind:'quiz',who:'saffay',q:'Complète : « Si j\'… su, je serais venu. »',opts:['aurais','avais','avait','aurai'],ok:1},
  {id:'geo',name:'Le pari de Sarah',kind:'quiz',who:'Sarah',q:'Pari : quelle est la capitale de l\'Australie ?',opts:['Sydney','Canberra','Melbourne','Perth'],ok:1},
  {id:'plateaux',name:'Les plateaux de la cantine',kind:'quiz',who:'chef',fixedRoom:'refectoire',q:'3 tables de 8 élèves, plus 5 profs. Combien de plateaux je sors ?',opts:['24','27','29','32'],ok:2},
  {id:'chat',name:'Le chat du collège',kind:'cat',who:'Chat'},
@@ -1333,7 +1353,7 @@ function dMiloudaSelf(){
 
 /* ================== ÉVÉNEMENTS DE CLASSE, BAGARRE DE 16H30 ================== */
 function iterEvents(ev){
- for(let i=0;i<ri(1,2);i++){const room=pick(CLASSROOMS);ev.push(Math.random()<.5?{k:'classe',t:ri(540,960),room,s:0,acc:0}:{k:'exclu',t:ri(540,960),room,s:0,x:ri(140,240),name:pick(NAMES),c:{skin:pick(SKINS),hair:pick(HAIRS),shirt:pick(SHIRTS),pants:'#334'}});}
+ for(let i=0;i<ri(1,2);i++){const room=pick(CLASSROOMS);ev.push(Math.random()<.5?{k:'classe',t:ri(540,960),room,s:0,acc:0,saffay:Math.random()<.5}:{k:'exclu',t:ri(540,960),room,s:0,x:ri(140,240),name:pick(NAMES),c:{skin:pick(SKINS),hair:pick(HAIRS),shirt:pick(SHIRTS),pants:'#334'}});}
  if(Math.random()<.5){ev.push({k:'rumeur',t:900,s:0});ev.push({k:'sortie',t:990,room:'portail',s:0});}
 }
 
@@ -1390,8 +1410,17 @@ function react(n){
 /* ================== ILLUSTRATION DE FIN DE JOURNÉE ================== */
 function sceneCanvas(ok,reason){
  const c=document.createElement('canvas');c.width=320;c.height=180;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
- const old=ctx;ctx=g;try{drawScene(ok,reason);}catch(e){console.error(e);}finally{ctx=old;}return c;
+ const old=ctx;ctx=g;try{drawScene(ok,reason);if(reason==='lache')lacheStamp();if(G.mode==='hard')bloodFrame();}catch(e){console.error(e);}finally{ctx=old;}return c;
 }
+function bloodFrame(){
+ let r=7;const rn=()=>(r=(r*9301+49297)%233280)/233280;
+ const B='#7a0000',D='#b00000';
+ rect(0,0,320,5,B);rect(0,175,320,5,B);rect(0,0,5,180,B);rect(315,0,5,180,B);
+ for(let x=4;x<316;x+=5+Math.floor(rn()*9)){const h=3+Math.floor(rn()*((x<70||x>250)&&rn()<.4?26:6));rect(x,4,2,h,D);rect(x-1,4+h,4,3,D);}
+ for(let y=10;y<170;y+=9+Math.floor(rn()*14)){const w=3+Math.floor(rn()*7);rect(4,y,w,2,D);rect(316-w,y+4,w,2,D);}
+ for(let i=0;i<8;i++){const cx=[8,312,8,312][i%4],cy=[8,8,172,172][i%4];rect(cx-3+Math.floor(rn()*10)-3,cy-3+Math.floor(rn()*10)-3,3,3,D);}
+}
+function lacheStamp(){ctx.save();ctx.translate(250,40);ctx.rotate(-.25);ctx.strokeStyle='#c33';ctx.lineWidth=2;ctx.strokeRect(-38,-10,76,20);ctx.fillStyle='#c33';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(['rose','clara','linda','milouda'].includes(aed().id)?'LÂCHEUSE':'LÂCHEUR',0,1);ctx.restore();}
 function big(x,y,o,s,extra,post){ctx.save();ctx.translate(x,y);ctx.scale(s,s);person(0,0,o,1,0,Object.assign({still:1},extra||{}));if(post)post();ctx.restore();}
 function horns(){rect(1,-2,8,3,'#999');rect(0,-5,2,4,'#eee');rect(8,-5,2,4,'#eee');}
 function cape(col){rect(-3,6,4,9,col);}
@@ -1619,7 +1648,7 @@ function eventsTick(){
      if(aed().id==='melvin'&&qDone()&&(e.k==='panne'||e.k==='evac')){e.s=3;showBanner(e.k==='evac'?'📡 Super-TICE coupe l\'alarme incendie. Évacuation validée.':'📡 Super-TICE répare la panne à distance.',170,'#9cf');if(e.k==='evac')badge('evac');continue;}
      if(e.k==='arrest'){e.dl=m+60;G.police={room:'hall',x:290,until:0};showBanner('🚓 La police est au collège pour embarquer Clara ! Trouve-la et cache-la dans le placard du bureau du principal. Un collègue peut attirer la police ailleurs (talkie).',280,'#ff7a7a');continue;}
      if(e.k==='rumeur'){e.s=3;if(G.ev.some(x=>x.k==='sortie'))showBanner('👂 Rumeur : une bagarre est prévue à la sortie, 16h30, au portail.',240,'#ffb36b');continue;}
-     if(e.k==='classe'||e.k==='exclu'){e.dl=m+(e.k==='classe'?40:50);showBanner(EV_TXT[e.k]+ROOMN(e.room)+'.',230,'#ff7a7a');continue;}
+     if(e.k==='classe'||e.k==='exclu'){e.dl=m+(e.k==='classe'?40:50);showBanner((e.saffay?'📻 Mme Saffay demande si quelqu\'un peut garder sa classe 10 min (photocopies urgentes) : ':EV_TXT[e.k])+ROOMN(e.room)+'.',230,'#ff7a7a');continue;}
      if(e.k==='sortie'){e.dl=m+25;showBanner(EV_TXT.sortie,230,'#ff7a7a');if(G.room==='portail')startFight(e);continue;}
      if(e.k==='crise'){e.dl=m+30;showBanner(EV_TXT.crise+ROOMN(colPos('rose').room)+'. Va lui parler !',230,'#ff7a7a');continue;}
      if(e.k==='evac'){G.evacNeed=hard()?12:6;G.evacGot=0;e.dl=m+(hard()?30:40);}
@@ -1633,7 +1662,7 @@ function eventsTick(){
      if(e.k==='evac'&&G.evacGot>=G.evacNeed){e.s=3;heal(1);badge('evac');showBanner('🚨 Évacuation réussie ! Tout le monde est dans la cour. +1 ♥',200,'#7CFC9A');continue;}
      if(e.k==='yag'&&e.m==='perm'&&G.room==='perm'){e.acc+=MIN_PER_FRAME;if(e.acc>=60)yagDone(e);}
      if(e.k==='yag'&&e.m==='dossier'&&G.room==='adjoint'&&G.inv.dossier){delete G.inv.dossier;yagDone(e);continue;}
-     if(e.k==='classe'&&G.room===e.room){e.acc+=MIN_PER_FRAME;if(e.acc>=10){e.s=3;showBanner('La classe a tenu sans prof. Le remplaçant arrive !',170,'#7CFC9A');continue;}}
+     if(e.k==='classe'&&G.room===e.room){e.acc+=MIN_PER_FRAME;if(e.acc>=10){e.s=3;showBanner(e.saffay?'Mme Saffay revient, 200 photocopies sous le bras : « Merci ! Ils ont été sages ? »':'La classe a tenu sans prof. Le remplaçant arrive !',170,'#7CFC9A');continue;}}
      if(e.k==='permduty'&&G.room==='perm'){e.acc+=MIN_PER_FRAME;if(e.acc>=20){e.s=3;showBanner('Perm surveillée. Merci Thomas !',150,'#7CFC9A');}}
      if(m>e.dl){
        e.s=4;
@@ -1825,6 +1854,7 @@ function draw(){
    if(Math.abs(P.x+5-it.x-6)<12&&Math.abs(P.y+8-it.y-6)<14){prog.items[it.id]=1;save();showBanner('Tu ramasses : '+it.label,150,'#7CFC9A');if(it.id==='cd')quest('cd');}
  }
  for(const n of npcs(G.room)){
+   if(n.obj==='chocos'){rect(n.x-2,FLOOR-22,16,22,'#6a4a2a');rect(n.x-4,FLOOR-24,20,3,'#8a6a4a');rect(n.x,FLOOR-30,12,6,'#1a1a3a');rect(n.x+1,FLOOR-29,10,1,'#e8c060');rect(n.x+5,FLOOR-30,2,6,'#c33');continue;}
    if(n.obj==='cafe'){rect(n.x,FLOOR-30,16,30,'#444');rect(n.x+3,FLOOR-26,10,6,'#9cf');rect(n.x+5,FLOOR-10,6,5,'#fff');text('CAFÉ',n.x+8,FLOOR-40,'#ffd166',6);continue;}
    if(n.obj==='panneau'){rect(n.x-6,80,28,22,'#7a5a3a');rect(n.x-4,82,24,18,'#f5f0dc');rect(n.x-2,85,10,1,'#c33');for(let i=0;i<4;i++)rect(n.x-2,89+i*3,18,1,'#666');text('INFOS',n.x+8,70,'#ffd166',6);continue;}
    if(n.obj==='chargeur'){rect(n.x,FLOOR-36,14,10,'#333');rect(n.x+2,FLOOR-34,10,6,G.bat>=(aed().bat||4)?'#3c3':'#cc3');text('📻',n.x+7,FLOOR-48,'#fff',7);continue;}
@@ -1991,12 +2021,14 @@ function endDay(ok,reason){
  const a=aed();let unlocked='';
  if(ok){prog.days++;if(G.mode==='chill'){const before=speedUnlocked();prog.chillChars=prog.chillChars||{};prog.chillChars[aed().id]=1;if(!before&&speedUnlocked())unlocked+='<p style="color:#ffd166"><b>⏱️ Vitesse du temps débloquée (choix au début de la journée) !</b></p>';}if(G.mode==='chill'&&!prog.chillDone){prog.chillDone=1;unlocked+='<p style="color:#ffd166"><b>🔥 Mode Hardcore débloqué !</b></p>';}if(G.mode==='hard')prog.hardDone=1;}
  prog.day=null;save();
- if(ok){if(!G.souff)badge('zero');if(!G.nahonSeen)badge('nonahon');if(G.perm>=10&&!G.injust)badge('juste');if(G.mode==='hard')badge('hard');}
+ if(reason==='lache')badge('lacheur');
+ if(ok&&reason!=='lache'){if(!G.souff)badge('zero');if(!G.nahonSeen)badge('nonahon');if(G.perm>=10&&!G.injust)badge('juste');if(G.mode==='hard')badge('hard');}
  const bt=G.badgesToday.map(id=>{const b=BADGES.find(x=>x[0]===id);return b[1]+' '+b[2];});
  const mis=missionsToday();
  const m=$('#menu');m.style.display='flex';
- const title=reason==='vire'?'VIRÉ À '+fmt(G.gm)+' !':ok?'17h30 – JOURNÉE TERMINÉE !':'CRAQUAGE À '+fmt(G.gm);
- const sub=reason==='vire'?`M. Nahon a trouvé ${a.n} dans son bureau. Fin de l'histoire.`:ok?`${a.n} a tenu jusqu'au bout${G.mode==='hard'?' en HARDCORE':''}.`:`${a.n} est parti(e) s'enfermer dans la salle des AED.`;
+ const fem=['rose','clara','linda','milouda'].includes(a.id);
+ const title=reason==='vire'?'VIRÉ À '+fmt(G.gm)+' !':reason==='lache'?`PARTI${fem?'E':''} À ${fmt(G.gm)} – ${fem?'LÂCHEUSE':'LÂCHEUR'} !`:ok?'17h30 – JOURNÉE TERMINÉE !':'CRAQUAGE À '+fmt(G.gm);
+ const sub=reason==='vire'?`M. Nahon a trouvé ${a.n} dans son bureau. Fin de l'histoire.`:reason==='lache'?`Quête perso bouclée : M. Cefalielo a laissé ${a.n} prendre sa journée. Mention spéciale : ${fem?'Lâcheuse':'Lâcheur'}.`:ok?`${a.n} a tenu jusqu'au bout${G.mode==='hard'?' en HARDCORE':''}.`:`${a.n} est parti(e) s'enfermer dans la salle des AED.`;
  m.innerHTML=`<div class="box"><h1>${title}</h1><div id="scene" style="margin:4px auto"></div>
  <p>${sub}</p>
  <p>En perm : <b>${G.perm}</b> · Calmés : <b>${G.calmed}</b> · Aidés : <b>${G.helped}</b> · Soufflantes : <b>${G.souff}</b> · Cafés : <b>${G.cafes}</b></p>
@@ -2004,7 +2036,7 @@ function endDay(ok,reason){
  <p>Badges du jour : <b>${bt.length?bt.join(' · '):'aucun'}</b></p>
  <p>Trophées : <b>${Object.keys(prog.done).length}/${QUESTS.length}</b> · Énigmes du jour découvertes : <b>${Object.keys(prog.daily||{}).length}/${DAILY.length}</b> · Badges : <b>${Object.keys(prog.badges).length}/${BADGES.length}</b> · Secrets : <b>${Object.keys(prog.eggs).length}/${EGGS.length}</b></p>${unlocked}
  <button class="mbtn" id="mShare">📤 Partager ma journée</button><br><button class="mbtn" id="mNew">☀️ Nouvelle journée</button><button class="mbtn" id="mMenu">Menu</button></div>`;
- const sc=sceneCanvas(reason?false:ok,reason);sc.style.cssText='width:min(480px,70vw);image-rendering:pixelated;border:2px solid #f2c14e;border-radius:8px';$('#scene').appendChild(sc);
+ const sc=sceneCanvas(reason==='vire'?false:ok,reason);sc.style.cssText='width:min(480px,70vw);image-rendering:pixelated;border:2px solid '+(G.mode==='hard'?'#8a0f0f':'#f2c14e')+';border-radius:8px';$('#scene').appendChild(sc);
  $('#mNew').onclick=menuMode;$('#mMenu').onclick=menuTitle;$('#mShare').onclick=()=>shareCard(ok,reason);
  G.over=1;
 }
