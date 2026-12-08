@@ -933,7 +933,7 @@ const BADGES=[['lacheur','🏃','Lâcheur','Prendre sa journée après avoir fin
  ['nonahon','👻','Jamais croisé Nahon','Finir une journée sans que M. Nahon te voie'],['zero','😇','Zéro soufflante','Finir une journée sans soufflante'],
  ['evac','🚨','Évacuation éclair','Réussir l\'exercice d\'évacuation'],['yagoub','📋','Bras droit','Réussir 2 missions de M. Yagoub dans la journée'],
  ['juste','⚖️','Juste','Finir avec 10 élèves en perm et aucune injustice'],['boussole','🧭','Boussole','Aider 5 élèves perdus dans la journée'],
- ['parleur','🗣️','Beau parleur','Gagner 3 joutes verbales dans la journée'],['viking','🪓','Clan complet','Recruter 13 membres dans le clan viking'],['detective','🕵️','Détective','Démasquer le coupable du portail coincé'],['chaine','🐈','Chaîne alimentaire','Faire croquer le pigeon par le chat du collège'],['planque','🗄️','Planque parfaite','Cacher Clara de la police dans le placard du principal'],['hard','🔥','Survivant','Finir une journée en Hardcore']];
+ ['parleur','🗣️','Beau parleur','Gagner 3 joutes verbales dans la journée'],['viking','🪓','Clan complet','Recruter 13 membres dans le clan viking'],['detective','🕵️','Détective','Démasquer le coupable du portail coincé'],['chaine','🐈','Chaîne alimentaire','Faire croquer le pigeon par le chat du collège'],['oasischat','🐕','Le chat ? Quel chat ?','Faire croquer le chat par Oasis'],['chaine2','🦴','Chaîne alimentaire complète','Pigeon croqué par le chat, chat croqué par Oasis, le même jour'],['planque','🗄️','Planque parfaite','Cacher Clara de la police dans le placard du principal'],['hard','🔥','Survivant','Finir une journée en Hardcore']];
 function badge(id){
  if(!G||G.badgesToday.includes(id))return;G.badgesToday.push(id);
  const first=!prog.badges[id];prog.badges[id]=1;save();
@@ -1064,7 +1064,7 @@ function qTalk(n){
  if(n.id==='kevin'){
    persuade('Kevin','turbulent',ok=>{if(ok){escAdd({c:{skin:'#d9a37a',hair:'#1a1008',shirt:'#333',pants:'#222'},x:P.x-14,to:'relais',ei:-1,q:'kevin',name:'Kevin'});showBanner('Kevin te suit. Direction la classe relais.',150,'#9ad0ff');}else{q.kroom=pick(KEVIN_ROOMS.filter(r=>r!==G.room));showBanner('Kevin file en courant… Il s\'est caché ailleurs.',150,'#ffb36b');}});
    return true;}
- if(n.id==='tablegateau'){say([['','Tu poses le gâteau magique sur la table de la vie scolaire. Une odeur irrésistible monte jusqu\'à l\'étage direction…']],()=>{delete G.inv.gateau;G.f.cake=G.gm+60;qComplete();if(!prog.eggs.nicolas&&Math.random()<.3)G.f.nicolasT=1;if(G.f.nicolasT)setTimeout(()=>showBanner('👀 Quelqu\'un rôde près du portail…',200,'#ffd166'),1500);});return true;}
+ if(n.id==='tablegateau'){say([['','Tu poses le gâteau magique sur la table de la vie scolaire. Une odeur irrésistible monte jusqu\'à l\'étage direction…']],()=>{delete G.inv.gateau;G.f.cake=G.gm+60;qComplete();if(!prog.eggs.nicolas&&Math.random()<(G.mode==='hard'?.5:.3))G.f.nicolasT=1;if(G.f.nicolasT)setTimeout(()=>showBanner('👀 Quelqu\'un rôde près du portail…',200,'#ffd166'),1500);});return true;}
  if(n.id==='nicolas'){say([['Nicolas','Salut ! Je suis Nicolas, ancien AED. Je veux revenir bosser ici.'],['Nicolas','Pendant que la direction mange ton gâteau, je me glisse dans le bureau du principal. Tu m\'y emmènes ?']],()=>{escAdd({c:{skin:'#efc9a8',hair:'#5a3a1a',shirt:'#556b2f',pants:'#2a2a2a'},x:P.x-14,to:'principal',ei:-1,q:'nicolas',name:'Nicolas'});});return true;}
  if(n.id==='casier'){
    if(G.inv.the||q.done){say([['Casier','Vide.']]);return true;}
@@ -1589,6 +1589,7 @@ function axIntercept(n){
  }
  return false;
 }
+function flipAt(x,w,dir,fn){if(dir>=0){fn(x);return;}ctx.save();ctx.translate(2*x+w,0);ctx.scale(-1,1);fn(x);ctx.restore();}
 function drawDog(x,y,cig){rect(x,y+4,16,7,'#d9a440');rect(x+13,y,7,7,'#d9a440');rect(x+18,y+3,3,3,'#c08a30');rect(x+14,y+1,2,2,'#111');rect(x+1,y+11,2,4,'#c08a30');rect(x+12,y+11,2,4,'#c08a30');rect(x-3,y+3,4,2,'#d9a440');
  if(cig){rect(x+20,y+5,4,1,'#fff');if(Math.floor(tick/15)%2)rect(x+24,y+2,2,2,'#ccc8');}}
 
@@ -1787,7 +1788,12 @@ function update(){
  // le chat du collège croque le pigeon
  const ce=escGet('chat');if(ce){const pg=bosses.find(b=>b.kind==='pigeon'&&b.hp>0&&Math.abs(b.x-ce.x)<36&&b.y>118);
    if(pg){bosses=bosses.filter(b=>b!==pg);G.f.catJump=40;const d=G.daily.find(x=>x.id==='pigeon');if(d&&!d.s)dDone(d);
-     setTimeout(()=>showBanner('🐈 Le chat bondit et CROQUE le pigeon ! Il te suit toujours, l\'air très satisfait.',230,'#ffd166'),400);badge('chaine');}}
+     setTimeout(()=>showBanner('🐈 Le chat bondit et CROQUE le pigeon ! Il te suit toujours, l\'air très satisfait.',230,'#ffd166'),400);badge('chaine');G.f.catAtePigeon=1;}}
+ // Oasis croque le chat
+ const oe=escGet('oasis'),ce2=escGet('chat');if(oe&&ce2&&!G.f.dogJump&&Math.abs(oe.x-ce2.x)<30){G.f.dogTimer=(G.f.dogTimer||0)+1;
+   if(G.f.dogTimer>90){G.f.dogJump=40;G.esc=G.esc.filter(x=>x!==ce2);const d=(G.daily||[]).find(x=>x.id==='chat');if(d&&!d.s)d.s=3;
+     setTimeout(()=>showBanner(G.f.catAtePigeon?'🐕 Oasis bondit et CROQUE le chat… qui avait croqué le pigeon. La chaîne alimentaire est complète !':'🐕 Oasis bondit et CROQUE le chat ! Elle te suit toujours, la queue qui remue.',240,'#ffd166'),400);
+     badge('oasischat');if(G.f.catAtePigeon)badge('chaine2');}}
  const so=bosses.filter(b=>b.hp>0&&b.ev&&b.ev.k==='sortie');
  if(so.length){if(tick%170===0){spawnStudent(false);const e=ents[ents.length-1];e.type='perdu';e.c.bag='#6a3a8a';e.c.phones=0;e.x=r.w-14;e.dir=-1;e.sp=.5;}
    for(const e of ents)if(e.type==='perdu'&&!e.gone&&!e.frz&&so.some(b=>Math.abs(b.x-e.x)<12)){e.gone=1;e.dir=1;G.kidsHurt=(G.kidsHurt||0)+1;hurt(1,'🤕 Un élève perdu s\'est fait bousculer dans la bagarre ! (-1 ♥)',true);}}
@@ -1903,7 +1909,7 @@ function draw(){
  }
  for(const b of bosses){if(b.kind==='pigeon'){if(b.hp>0||b.hit%4<2){rect(b.x,b.y+2,10,5,'#8a8a9a');rect(b.x+8,b.y,4,4,'#6a6a7a');rect(b.x+12,b.y+1,2,1,'#e0a030');rect(b.x+2,b.y+(tick%20<10?-2:4),6,3,'#aaaabb');}text('Pigeon',b.x+5,b.y-9,'#ffd166',6);continue;}if(b.hit%4<2)person(b.x,b.y,b.c,b.dir,b.t,{});text(b.n,b.x+5,b.y-9,'#ff9a7a',6);}
  for(const s of shots)rect(s.x,s.y,2,5,'#f5d142');
- for(const es of G.esc||[]){if(es.dog)drawDog(es.x,FLOOR-15,0);else if(es.cat){const j=G.f.catJump>0?Math.sin((G.f.catJump--)/40*Math.PI)*34:0;drawCat(es.x,FLOOR-8-j);if(j)text('😼',es.x+8,FLOOR-30-j,'#fff',8);}else person(es.x,FLOOR-16,es.c,P.dir,P.t,{});}
+ for(const es of G.esc||[]){if(es.dog){const j=G.f.dogJump>0?Math.sin((G.f.dogJump--)/40*Math.PI)*20:0;flipAt(es.x,20,P.dir,x=>drawDog(x,FLOOR-15-j,0));if(j)text('🐕',es.x+10,FLOOR-30-j,'#fff',8);}else if(es.cat){const j=G.f.catJump>0?Math.sin((G.f.catJump--)/40*Math.PI)*34:0;flipAt(es.x,15,P.dir,x=>drawCat(x,FLOOR-8-j));if(j)text('😼',es.x+8,FLOOR-30-j,'#fff',8);}else person(es.x,FLOOR-16,es.c,P.dir,P.t,{});}
  if(G.braddy>G.gm&&G.room!=='parking'){const b=byId('brad');person(P.x-16*P.dir,FLOOR-16,b,P.dir,P.t,{});}
  const listing=G.starUntil>G.gm&&aed().star==='liste';
  if(!(P.inv>0&&Math.floor(P.inv/4)%2))person(P.x,P.y,aed(),P.dir,P.t,{still:!P.vx&&P.onG,alpha:G.hidden?.45:null});
@@ -1953,7 +1959,7 @@ function hud(){
  const axs=G.ev.filter(e=>e.k==='ax'&&(e.s===1||e.s===2));if(axs.length)text('📌 '+axs.map(axLabel).join(' · '),6,50,'#ffd166',6,'left');
  const pend=G.ev.find(e=>(e.s===1&&e.k!=='rumeur'&&e.k!=='ax')||((e.k==='blesse'||e.k==='yag'||e.k==='exclu')&&e.s===2));
  const ql=qLabel();if(ql)text(ql,6,34,'#7ec8ef',6,'left');
- if(G.daily)text('🧩 Énigmes du jour '+G.daily.filter(d=>d.s).length+'/'+G.daily.length,6,42,'#c9b0ff',6,'left');
+ if(G.daily)text('🧩 Énigmes du jour '+G.daily.filter(d=>d.s===1).length+'/'+G.daily.length,6,42,'#c9b0ff',6,'left');
  if(G.hidden)text('🙈 Caché sous le bureau – ✋ pour sortir',W/2,36,'#9ad0ff',6);
  if(pend){const lab=pendLabel(pend);
    const left=Math.max(0,Math.ceil(pend.dl-G.gm));text(`📻 ${lab} · ${left} min`,6,26,'#ff9a7a',6,'left');}
