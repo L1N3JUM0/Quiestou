@@ -121,7 +121,7 @@ const AEDS=[
   call:'Rien… à part te faire rire : +1 cœur'},
  {id:'thomas',n:'Thomas',perk:'★ Fait une liste (2×/jour) : +2 cœurs, invisible pour la direction ; perm de 12',malus:'Doit parfois surveiller la perm',perm:12,star:'liste',skin:'#f1c9a5',hair:'#4a2e18',beard:'#4a2e18',scarf:'#c33',shirt:'#c23b3b',pants:'#2f3a4a',
   call:'Te remplace en perm : la perm se vide et gagne 4 places'},
- {id:'milouda',n:'Milouda',perk:'Copine : talkie avec 6 charges, Julien toujours de service',malus:'M. Boussat la suit partout (sauf si Linda est là)',bat:6,skin:'#c88f62',hair:'#2a1508',shirt:'#d9a62e',pants:'#2b2b44',long:1,curly:1,
+ {id:'milouda',n:'Milouda',perk:'Copine : talkie à 2 charges (1 pour les autres), Julien toujours de service',malus:'M. Boussat la suit partout (sauf si Linda est là)',bat:6,skin:'#c88f62',hair:'#2a1508',shirt:'#d9a62e',pants:'#2b2b44',long:1,curly:1,
   call:'Occupe toute la direction pendant 30 min'},
  {id:'sufian',n:'Sufian',perk:'★ Aura de Kiki (1×/jour) : calme tous les élèves de la salle',malus:'Souvent appelé pour les bagarres',star:'kiki',fights:2,skin:'#b88660',hair:'#0f0f0f',shirt:'#4a6cd4',pants:'#252525',
   call:"L'Aura de Kiki : calme tous les élèves de la salle"},
@@ -409,7 +409,7 @@ const permCap=()=>(hard()?(aed().perm?9:6):(aed().perm||10))+(G.permBonus||0);
 function newDay(id,mode){
  const a=byId(id);
  G={aed:id,mode,gm:450,hp:0,room:'portail',x:30,code:String(ri(1000,9999)),omerNeed:ri(0,3),f:{},perm:0,permNow:0,permBonus:0,cafes:0,lastCafe:-999,quests:[],
-   helped:0,calmed:0,souff:0,injust:0,inv:{},pick:[],badgesToday:[],manie:{dive:ri(0,2),shoot:ri(0,2)},maryseN:0,nahonSeen:0,yagDone:0,persWins:0,evacNeed:0,evacGot:0,starUses:0,starUntil:0,lastSmoke:450,bat:a.bat||4,maryse:{},whistleUntil:0,escort:null,braddy:0,ev:[]};
+   helped:0,calmed:0,souff:0,injust:0,inv:{},pick:[],badgesToday:[],manie:{dive:ri(0,2),shoot:ri(0,2)},maryseN:0,nahonSeen:0,yagDone:0,persWins:0,evacNeed:0,evacGot:0,starUses:0,starUntil:0,lastSmoke:450,bat:a.id==='milouda'?2:1,called:[],maryse:{},whistleUntil:0,escort:null,braddy:0,ev:[]};
  // collègues de service : 3 ou 4 tirés au hasard
  let pool=AEDS.map(x=>x.id).filter(x=>x!==id);if(prog.eggs.yanis&&id!=='yanis')pool.push('yanis');
  pool=shuffle(pool);G.duty=pool.slice(0,ri(3,4));
@@ -444,7 +444,7 @@ function newDay(id,mode){
 function startPlay(fresh){
  $('#menu').style.display='none';$('#ctl').style.display='block';
  $('#bS').style.display=aed().star?'flex':'none';rewardBtn();$('#bSl').textContent=aed().star==='liste'?'liste':'Kiki';
- G.over=0;if(!G.esc)G.esc=G.escort?[G.escort]:[];MIN_PER_FRAME=(1/150)*(G.speed||1);enterRoom(G.room,G.x);
+ G.over=0;if(!G.esc)G.esc=G.escort?[G.escort]:[];G.bat=Math.min(G.bat,batMax());MIN_PER_FRAME=(1/150)*(G.speed||1);enterRoom(G.room,G.x);
  paused=false;lastPer=period(G.gm)[2];lastMin=Math.floor(G.gm);
  if(fresh){
    const a=aed();
@@ -562,12 +562,13 @@ function hurt(n,msg,force){
 const heal=n=>{G.hp=Math.min(maxHp(),G.hp+n);};
 
 /* ================== TALKIE ================== */
+const batMax=()=>aed().id==='milouda'?2:1;
 function talkie(){
  const opts=G.duty.map(id=>{const a=byId(id);return `${a.n}${prog.aedq[id]?' ★':''} – ${a.call}`;});
- const dis=G.duty.map(id=>G.bat<=0||(id==='clara'&&G.f.claraUsed));
+ const dis=G.duty.map(id=>G.bat<=0||(id==='clara'&&G.f.claraUsed)||(hard()&&(G.called||[]).includes(id)));
  opts.push('Annuler');dis.push(false);
- choose('📻 Talkie – batterie '+'▮'.repeat(G.bat)+'▯'.repeat(Math.max(0,(aed().bat||4)-G.bat)),G.bat>0?'Qui appeler ?':'Batterie vide : recharge à la vie scolaire.',opts,i=>{
-   if(i>=G.duty.length)return;const id=G.duty[i];
+ choose('📻 Talkie – batterie '+'▮'.repeat(G.bat)+'▯'.repeat(Math.max(0,batMax()-G.bat)),(G.bat>0?'Qui appeler ?':'Batterie vide : recharge à la vie scolaire.')+(hard()&&(G.called||[]).length?'\n(Hardcore : un collègue déjà appelé ne répond plus.)':''),opts,i=>{
+   if(i>=G.duty.length)return;const id=G.duty[i];G.called=G.called||[];if(!G.called.includes(id))G.called.push(id);
    if(arrestOn()&&LURE[id]){choose('📻 '+byId(id).n,'Que lui demander ?',['Son pouvoir : '+byId(id).call,'🚓 Attirer la police ailleurs','Annuler'],j=>{if(j===2)return;G.bat--;if(j===1)lurePolice(id);else{callColleague(id);if(prog.aedq[id])qCallBonus(id);}});return;}
    G.bat--;callColleague(id);if(prog.aedq[id])qCallBonus(id);
  },dis);
@@ -579,7 +580,7 @@ function callColleague(id){
    if(!e){showBanner(`${n} : « Y a personne à gérer ici, Par Odin ! »`,170,'#9ad0ff');break;}
    e.gone=1;e.dir=e.x<P.x?-1:1;if(e.type==='perdu')G.helped++;showBanner(`${n} débarque et s'occupe de l'élève.`,170,'#9ad0ff');break;}
  case 'brad':G.braddy=G.gm+15;showBanner(`${n} arrive et reste avec toi 15 min.`,170,'#9ad0ff');break;
- case 'melvin':{const p=period(G.gm);if(p[2]==='Récré'){G.gm=Math.max(G.gm,p[1]-1);showBanner(`${n} fait sonner la fin de la récré en avance !`,170,'#9ad0ff');}else{G.bat++;showBanner(`${n} : « Rappelle-moi pendant une récré. » (charge rendue)`,170,'#9ad0ff');}break;}
+ case 'melvin':{const p=period(G.gm);if(p[2]==='Récré'){G.gm=Math.max(G.gm,p[1]-1);showBanner(`${n} fait sonner la fin de la récré en avance !`,170,'#9ad0ff');}else{G.bat++;G.called=(G.called||[]).filter(x=>x!=='melvin');showBanner(`${n} : « Rappelle-moi pendant une récré. » (charge rendue)`,170,'#9ad0ff');}break;}
  case 'clara':G.f.claraUsed=1;G.f.nahonParking=G.gm+60;G.rm.nahon.room='parking';showBanner(`${n} attire M. Nahon au parking pour une heure.`,170,'#9ad0ff');break;
  case 'linda':{const fight=bosses.filter(b=>b.hp>0&&b.ev);if(fight.length){fight.forEach(b=>{b.hp=0;});bossDown(fight[0]);showBanner(`${n} fait un câlin magique : la bagarre s'arrête.`,170,'#9ad0ff');break;}
    const e=inRoom.find(e=>e.type==='agite');if(e){e.type='calme';e.c.phones=1;e.sp=.35;G.calmed++;showBanner(`${n} calme ${'un élève'} d'un câlin magique.`,170,'#9ad0ff');}else showBanner(`${n} : « Tout le monde est calme, là. »`,170,'#9ad0ff');break;}
@@ -654,7 +655,7 @@ case 'yagoub':{const e=G.ev.find(x=>x.k==='yag'&&(x.s===1||x.s===2));if(e){say([
    heal(g);L.push(['Maryse',pick(['Je reviens dans 5 mn.','Je cherche Noha, tu l\'as vue ?'])]);say(L);break;}
  case 'mot':say([['Mot sur la porte','« Je reviens dans 5 mn. — Maryse »'],['','Prochaines ouvertures : '+(G.infW.filter(w=>w[1]>G.gm).map(w=>fmt(w[0])+'–'+fmt(w[1])).join(', ')||'plus aujourd\'hui')]]);break;
  case 'panneau':say([['Panneau de la vie scolaire','Infirmerie ouverte aujourd\'hui :\n'+G.infW.map(w=>'• '+fmt(w[0])+' – '+fmt(w[1])).join('\n')],['Panneau de la vie scolaire',`Perm : ${permCap()} places.\nCollègues de service : ${G.duty.map(d=>byId(d).n).join(', ')}.`]]);break;
- case 'chargeur':{const mx=a.bat||4;if(G.bat>=mx)say([['Chargeur','Batterie déjà pleine.']]);else{G.bat=mx;say([['Chargeur','Talkie rechargé. ▮'.padEnd(10,'▮')]]);}break;}
+ case 'chargeur':{const mx=batMax();if(G.bat>=mx)say([['Chargeur','Batterie déjà pleine.']]);else{G.bat=mx;say([['Chargeur','Talkie rechargé. ▮'.padEnd(10,'▮')]]);}break;}
  case 'clope':
    say([['Coin fumeurs','Rose-Line fume une cigarette… (10 min)']],()=>{G.gm+=10;G.lastSmoke=G.gm;G.f.rage=0;showBanner('Rose-Line est apaisée.',120,'#9ad0ff');});break;
  case 'soraya':say([['Soraya',a.id==='milouda'?'Hmpf. Fais attention où tu marches. Je viens de laver.':pick(['Attention, c\'est mouillé !','Bonjour mon chou. Tu veux un sucre ? Non ? Tant pis.','Ces élèves, ils marchent partout où je lave.'])]]);break;
@@ -879,6 +880,20 @@ function persuade(name,arch,cb,need,ctx){
  say([['Joute verbale – '+name,intro]],round);
 }
 
+function boussatJoute(cb){
+ const N='M. Boussat',T='Joute verbale – '+N;
+ const R1=[['« Tu seras le dernier rempart, la légende du collège ! »','« Toute l\'équipe compte sur toi, on est une famille. »','« Un gardien, c\'est de la tactique pure : angles, trajectoires. »'],
+           ['« Pense aux stats : 0 but encaissé, ça fait un beau bilan. »','« Ça va te défouler après une journée de factures. »','« Les élèves vont t\'adorer. »']];
+ const BAD=[['Un match ? Et l\'assurance ? Et la ligne budgétaire ? Non.','Les gants de gardien, c\'est 34,90 €. Hors taxes. Non.','Les angles, je les calcule déjà sur les devis de la cantine. Merci.'],
+            ['Les ballons, je les ai comptés ce matin : il en manque trois. Tu sais quelque chose ?','Je me défoule très bien sur mes tableaux, merci.','Les élèves m\'adorent déjà. Ils m\'appellent « Monsieur le photocopieur ».']];
+ const r=k=>{const o=R1[k];choose(T,`${N} : ${['Un match de foot ? Moi ? Avec quel budget ?','Je ne vois toujours pas l\'intérêt pour l\'établissement.'][k]}\n(📊 Gestionnaire · argument ${k+1}/3)`,o,i=>say([[N,'😒 '+BAD[k][i]]],()=>k<1?r(1):r3()));};
+ const r3=()=>{const o=shuffle(['« Un gardien qui calcule tout, c\'est imbattable. »','« Le collège entier viendra t\'applaudir. »','« Milouda viendra voir tous les matchs. »']);persGoodIdx=o.findIndex(x=>x.includes('Milouda'));
+   choose(T,`${N} : Dernière chance. Donne-moi UNE bonne raison.\n(📊 Gestionnaire · argument 3/3)`,o,i=>{
+     if(o[i].includes('Milouda')){G.persWins++;if(G.persWins>=3)badge('parleur');say([[N,'… Milouda ?'],[N,'À TOUS les matchs ?! 😍'],[N,'Je prends les gants. Je fais un tableau Excel des arrêts. Je commande des maillots ! Avec quel budget ? ON S\'EN FICHE !'],['Aimad','(Zizou avait raison : trouver ce qui le fait vibrer.)']],()=>cb(true));}
+     else say([[N,'😤 Non. J\'ai un inventaire à boucler.']],()=>cb(false));});};
+ say([[T,'📊 M. Boussat est gestionnaire : il ne jure que par les chiffres et les plans. Et il n\'a aucune envie de jouer au foot.']],()=>r(0));
+}
+
 /* ================== PENALTY ================== */
 const ZONES=['↖ Haut gauche','⬆ Haut centre','↗ Haut droite','↙ Bas gauche','⬇ Bas centre','↘ Bas droite'];
 const SIDES=['⬅ Gauche','⏺ Centre','➡ Droite'];
@@ -1047,13 +1062,14 @@ function qTalk(n){
  const id=aed().id,q=G.q;if(!q)return false;
  // --- quêtes à PNJ dédiés
  if(n.id==='zizou'){
-   if(!q.zizou){say([['Esprit de Zizou','Aimad… Je suis ton coach intérieur.'],['Esprit de Zizou','Ce collège a besoin d\'une équipe. Trouve 9 pépites : ton œil de coach les repère (★ doré).'],['Esprit de Zizou','Et il te faut un gardien : M. Boussat. Il calcule les trajectoires mieux que personne.'],['Esprit de Zizou','Le 11e, tu iras le chercher au gymnase : bats M. Douence aux penaltys.']],()=>{q.zizou=1;});}
+   if(!q.zizou){say([['Esprit de Zizou','Aimad… Je suis ton coach intérieur.'],['Esprit de Zizou','Ce collège a besoin d\'une équipe. Trouve 9 pépites : ton œil de coach les repère (★ doré).'],['Esprit de Zizou','Le 11e, tu iras le chercher au gymnase : bats M. Douence aux penaltys.']],()=>{q.zizou=1;});}
    else if(q.done)say([['Esprit de Zizou','Le football, c\'est simple. Les élèves, beaucoup moins.']]);
-   else if(q.team<10||!q.boussat){const left=(q.boussat?10:9)-q.team;say([['Esprit de Zizou',(left>0?`Encore ${left} pépite${left>1?'s':''}. Écoute qui ils sont, et parle-leur avec les bons mots. `:'')+(q.boussat?'':'Et n\'oublie pas ton gardien : M. Boussat.')]]);}
+   else if(!q.boussat&&!q.bouHint){q.bouHint=1;say([['Esprit de Zizou','Une équipe sans gardien, c\'est une perm sans surveillant.'],['Esprit de Zizou','Il te faut quelqu\'un qui calcule les trajectoires mieux que personne… Quelqu\'un qui compte tout. Même les ballons.'],['Aimad','… M. Boussat ?!'],['Esprit de Zizou','Le gestionnaire. Va le voir. Et prépare-toi : il ne va pas dire oui facilement.']]);}
+   else if(q.team<10||!q.boussat){const left=(q.boussat?10:9)-q.team;say([['Esprit de Zizou',(left>0?`Encore ${left} pépite${left>1?'s':''}. Écoute qui ils sont, et parle-leur avec les bons mots. `:'')+(q.boussat?'':'Et ton gardien : M. Boussat. Trouve ce qui le fait vibrer.')]]);}
    else if(!G.f.penalty)say([['Esprit de Zizou','Il manque le 11e. Au gymnase. Penalty. Concentration.']]);
    else qComplete();
    return true;}
- if(id==='aimad'&&n.id==='bou'&&q.zizou&&!q.done&&!q.boussat){persCtx='foot';persuade('M. Boussat','gestionnaire',ok=>{if(ok){q.boussat=1;q.team=Math.min(10,q.team+1);showBanner(`⚽ M. Boussat sera le gardien ! Calculs de trajectoire inclus. ${q.team}/10`,190,'#7CFC9A');}else showBanner('M. Boussat : « Pas de budget pour ça. »',150,'#ffb36b');});return true;}
+ if(id==='aimad'&&n.id==='bou'&&q.bouHint&&!q.done&&!q.boussat){boussatJoute(ok=>{if(ok){q.boussat=1;q.team=Math.min(10,q.team+1);showBanner(`⚽ M. Boussat sera le gardien ! Gants, tableau Excel des arrêts, tout. ${q.team}/10`,200,'#7CFC9A');}else showBanner('M. Boussat : « Pas de budget pour ça. » Réessaie plus tard.',160,'#ffb36b');});return true;}
  if(n.id==='fariz'&&id==='rose'){recruit('Fariz','blagueur');return true;}
  if(n.id==='dadam'){
    const need=['chapeau','santiags','cheval','colt','veste'],miss=need.filter(k=>!G.inv[k]);
@@ -1228,7 +1244,7 @@ function qLabel(){
  const id=aed().id,q=G.q;if(!q||!PQ[id])return '';
  if(q.done)return '★ '+PQ[id].name+' : réussie';
  switch(id){
- case 'aimad':return q.zizou?`⚽ Équipe ${q.team}/10 · gardien Boussat ${q.boussat?'✓':'✗'}${q.team>=10?' + penalty':''}`:'⚽ Un esprit t\'attend dans la cour…';
+ case 'aimad':return q.zizou?`⚽ Équipe ${q.team}/10${q.bouHint||q.boussat?` · gardien Boussat ${q.boussat?'✓':'✗'}`:''}${q.team>=10?' + penalty':''}`:'⚽ Un esprit t\'attend dans la cour…';
  case 'rose':return `🪓 Clan ${q.clan.length}/6 · obligatoires ${MANDATORY.filter(m=>q.clan.includes(m)).length}/4`;
  case 'thomas':return q.film?`🎬 Élèves ${Math.min(q.st,4)}/4${q.stPerm?'':' (1 en perm)'} · direction ${q.dir}/1 · AED ${q.aed}/1`:'🎬 Fais une mission « perm » pour M. Yagoub';
  case 'brad':return q.tame?`🤝 Confiance de Gabryel ${q.trust}/3`:'🤝 Gabryel a peur de toi (mission Yagoub)';
@@ -1867,7 +1883,7 @@ function draw(){
    if(n.obj==='chocos'){rect(n.x-2,FLOOR-22,16,22,'#6a4a2a');rect(n.x-4,FLOOR-24,20,3,'#8a6a4a');rect(n.x,FLOOR-30,12,6,'#1a1a3a');rect(n.x+1,FLOOR-29,10,1,'#e8c060');rect(n.x+5,FLOOR-30,2,6,'#c33');continue;}
    if(n.obj==='cafe'){rect(n.x,FLOOR-30,16,30,'#444');rect(n.x+3,FLOOR-26,10,6,'#9cf');rect(n.x+5,FLOOR-10,6,5,'#fff');text('CAFÉ',n.x+8,FLOOR-40,'#ffd166',6);continue;}
    if(n.obj==='panneau'){rect(n.x-6,80,28,22,'#7a5a3a');rect(n.x-4,82,24,18,'#f5f0dc');rect(n.x-2,85,10,1,'#c33');for(let i=0;i<4;i++)rect(n.x-2,89+i*3,18,1,'#666');text('INFOS',n.x+8,70,'#ffd166',6);continue;}
-   if(n.obj==='chargeur'){rect(n.x,FLOOR-36,14,10,'#333');rect(n.x+2,FLOOR-34,10,6,G.bat>=(aed().bat||4)?'#3c3':'#cc3');text('📻',n.x+7,FLOOR-48,'#fff',7);continue;}
+   if(n.obj==='chargeur'){rect(n.x,FLOOR-36,14,10,'#333');rect(n.x+2,FLOOR-34,10,6,G.bat>=batMax()?'#3c3':'#cc3');text('📻',n.x+7,FLOOR-48,'#fff',7);continue;}
    if(n.obj==='four'){rect(n.x-10,112,30,16,'#ccc');rect(n.x-6,108,10,4,'#333');rect(n.x+6,108,10,4,'#333');continue;}
    if(n.obj==='affiche'){rect(n.x-6,82,24,30,'#fff');rect(n.x-3,86,18,2,'#c33');for(let i=0;i<5;i++)rect(n.x-3,92+i*4,16,1,'#666');continue;}
    if(n.obj==='pot'){rect(n.x-4,FLOOR-10,20,10,'#8a4a2a');continue;}
@@ -1951,7 +1967,7 @@ function hud(){
  rect(W/2-38,3,76,18,'#000a');text(fmt(G.gm),W/2,4,'#fff',9);text(p[2]+(hard()?' · HC':''),W/2,13,p[3]>=2?'#ffd166':'#9ad0ff',6);
  text(aed().n,W-6,4,'#ffd166',7,'right');
  const cap=permCap();text(`Perm ${G.permNow}/${cap}`,W-6,13,G.permNow>=cap?'#ff7a7a':'#9ad0ff',6,'right');
- text('📻',6,16,'#9ad0ff',6,'left');for(let i=0;i<(aed().bat||4);i++)rect(16+i*5,17,4,6,i<G.bat?'#7CFC9A':'#333');
+ text('📻',6,16,'#9ad0ff',6,'left');for(let i=0;i<batMax();i++)rect(16+i*5,17,4,6,i<G.bat?'#7CFC9A':'#333');
  const po=poste(G.gm);
  if(po){const ok=po.includes(G.room);rect(W/2-55,23,110,10,ok?'#0a3a1acc':'#4a0a0acc');text(`📍 Poste : ${po.map(x=>R[x].name.toLowerCase()).join(' / ')}`,W/2,24,ok?'#7CFC9A':'#ff7a7a',6);}
  let ix=W-6;const inv=[['cleArts','🔑'],['registre','📒'],['cd','💿'],['crepe','🥞'],['metre','📏'],['graine','🌱']];
