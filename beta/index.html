@@ -137,7 +137,7 @@ const QUESTS=[
  ['crepe','La crêpe parfaite'],['maxens','Spider-Max descend'],['tramier','Le fantôme de M. Tramier'],
  ['yanis','Le retour de Yanis'],['taig','Premiers secours pour Taïg'],['fariz','Fariz à la cantine'],['bagarre','Naïl contre Saïd'],
 ];
-const EGGS=[['cafe5','Caféinomane (5 cafés dans la journée)'],['perm30','Chouffeur d\'élite (30 élèves en perm)'],['yanis','Yanis est jouable'],['dalida','Gabryel chante (très) faux'],['nicolas','Nicolas est embauché']];
+const EGGS=[['cafe5','Caféinomane (5 cafés dans la journée)'],['perm30','Chouffeur d\'élite (30 élèves en perm)'],['yanis','Yanis est jouable'],['dalida','Gabryel chante (très) faux'],['nicolas','Nicolas est embauché'],['nahonlit','M. Nahon lit aussi (quart d\'heure lecture)']];
 
 /* ================== SAUVEGARDE ================== */
 const SKEY='chouff_beta_v2';
@@ -180,7 +180,8 @@ const R={
  perm:{name:'Perm',w:480,wall:'#bfb39a',plats:[[120,136,48],[220,136,48]],doors:[D(40,'couloir1',642,'Couloir')],signs:[[170,'SILENCE SVP']],base:1,always:1},
  couloir2:{name:'Couloir 2e étage',w:880,wall:'#d1a9a9',plats:[[150,128,48],[650,128,48],[700,98,40]],doors:[D(100,'c201',48,'201'),D(220,'c202',48,'202'),D(340,'c203',48,'203'),D(460,'c204',48,'204'),D(580,'c205',48,'205'),D(780,'couloir1',782,'Escalier ↓')],signs:[[300,'NE PAS GRIMPER SUR LES CASIERS']],base:1.5},
  artsRDC:{name:'Bât. Arts – RDC',w:480,wall:'#e0b8d0',plats:[[160,128,40],[220,100,40],[280,72,48]],
-   doors:[D(40,'cour',82,'Cour'),D(440,'arts1',442,'Escalier ↑')],signs:[[120,'ARTS PLASTIQUES']],base:.5},
+   doors:[D(40,'cour',82,'Cour'),D(330,'cdi',48,'CDI',{cdi:1}),D(440,'arts1',442,'Escalier ↑')],signs:[[120,'ARTS PLASTIQUES']],base:.5},
+ cdi:{name:'CDI',w:480,wall:'#e0d6b8',plats:[[250,128,44]],doors:[D(40,'artsRDC',332,'Bât. Arts')],signs:[[250,'CDI – CHUT !']],base:.6},
  arts1:{name:'Bât. Arts – 1er',w:480,wall:'#c8b0e0',plats:[[300,128,40],[240,100,40],[170,72,40],[100,48,40]],
    doors:[D(440,'artsRDC',442,'Escalier ↓')],signs:[[360,'SALLE DE MUSIQUE']],base:0},
  segpa:{name:'Aile SEGPA',w:480,wall:'#a8c9b0',right:'parking',plats:[[210,128,40]],
@@ -298,6 +299,7 @@ function npcs(room){
  dNpcs(room,L);
  // collègues de service
  if(arrestOn()&&G.police.room===room){L.push({id:'police',name:'Police',x:G.police.x,c:POLICE_C,dir:-1});}
+ cdiNpcs(room,L);
  if(room==='principal')L.push({id:'placard',name:'Placard',x:80,obj:'placard'});
  for(const id of G.duty){if(id==='clara'&&(escHas('clara')||G.f.claraHidden))continue;const p=colPos(id);if(p.room===room)L.push({id:'col',col:id,name:byId(id).n,x:p.x,c:byId(id),dir:-1});}
  // personnages : jamais pile devant une porte, et pas les uns sur les autres
@@ -324,6 +326,7 @@ const ROAM={
  cef:{name:'M. Cefalielo',c:C.cef,spd:.6,cone:80,dmg:1,dwell:22,route:['vie','hall','cour','couloir1','vie','refectoire','couloirRDC'],home:'vie'},
  lr:{name:'M. Louise Rose',c:C.lr,spd:.3,cone:70,dmg:1,dwell:32,route:['perm','couloir1','hall','vie','cour'],home:'perm',until:720},
  bou:{name:'M. Boussat',c:C.bou,spd:.5,cone:0,dmg:0,dwell:40,route:['gestion'],home:'gestion',safe:1},
+ pil:{name:'Mme Pillant',c:{skin:'#f0cfb4',hair:'#8a5a3a',shirt:'#6a3a7a',pants:'#2a2a3a',long:1,glasses:1},spd:1.5,cone:110,dmg:0,dwell:1.2,route:['cdi'],home:'cdi',safe:1},
 };
 function roamInit(){
  const rm={};for(const id in ROAM){const r=ROAM[id];rm[id]={room:r.home,i:0,x:160,dir:-1,next:450+ri(5,25),cd:0,joke:0,frz:0,warned:0};}
@@ -339,6 +342,7 @@ function roamUpdateGlobal(){
  const m=G.gm,meeting=m>=480&&m<530;
  for(const id in ROAM){
    const r=ROAM[id],s=G.rm[id];
+   if(id==='pil'){pilUpdate(s,m);continue;}
    if(r.until&&m>=r.until){s.room=null;continue;}
    if(G.f.cake>m&&id!=='cef'){if(s.room!=='vie'){s.room='vie';s.x=60+Object.keys(ROAM).indexOf(id)*40;}continue;}
    if(s.frz>m){s.room=r.home;continue;}
@@ -376,6 +380,7 @@ function roamLocal(){
    if(s.room!==G.room)continue;
    const meeting=m>=480&&m<530&&s.room==='direction';
    if(id==='bou'&&followMilouda()){const dx=P.x-s.x;if(Math.abs(dx)>22){s.dir=Math.sign(dx);s.x+=s.dir*.9;}continue;}
+   if(id==='pil'&&!lectureOn())continue;
    if(!meeting&&!(s.frz>m)&&!(G.f.cake>m&&id!=='cef')){s.x+=s.dir*r.spd;if(s.x<6||s.x>R[G.room].w-16){s.dir*=-1;s.x=clamp(s.x,6,R[G.room].w-16);}if(Math.random()<.003)s.dir*=-1;}
    if(r.safe||s.frz>m||(G.f.cake>m&&id!=='cef'))continue;
    if(!seesPlayer(id))continue;
@@ -439,12 +444,12 @@ function newDay(id,mode){
  qInit();
  G.esc=[];G.speed=speedUnlocked()?(prog.speed||1):1;
  if(id!=='clara'&&Math.random()<.35){G.ev.push({k:'arrest',t:ri(600,900),s:0});if(!G.duty.includes('clara'))G.duty.push('clara');}
- dailyInit();iterEvents(G.ev);annexInit();G.ev.sort((a,b)=>a.t-b.t);
+ dailyInit();iterEvents(G.ev);annexInit();bookInit();G.ev.sort((a,b)=>a.t-b.t);
 }
 function startPlay(fresh){
  $('#menu').style.display='none';$('#ctl').style.display='block';
  $('#bS').style.display=aed().star?'flex':'none';rewardBtn();$('#bSl').textContent=aed().star==='liste'?'liste':'Kiki';
- G.over=0;if(!G.esc)G.esc=G.escort?[G.escort]:[];G.bat=Math.min(G.bat,batMax());MIN_PER_FRAME=(1/150)*(G.speed||1);enterRoom(G.room,G.x);
+ G.over=0;if(!G.esc)G.esc=G.escort?[G.escort]:[];if(G.rm&&!G.rm.pil)G.rm.pil={room:null,i:0,x:380,dir:-1,next:0,cd:0,joke:0,frz:0,warned:0};if(!G.book)bookInit();G.bat=Math.min(G.bat,batMax());MIN_PER_FRAME=(1/150)*(G.speed||1);enterRoom(G.room,G.x);
  paused=false;lastPer=period(G.gm)[2];lastMin=Math.floor(G.gm);
  if(fresh){
    const a=aed();
@@ -486,6 +491,7 @@ function spawnStudent(anywhere){
  let type=roll<(busy>=2?.55:.4)?'agite':roll<(busy>=2?.85:.82)?'calme':'perdu';
  if(aed().id==='aimad'&&G.q&&G.q.zizou&&!G.q.done&&Math.random()<.3)type='pepite';
  if(G.room==='perm')type=Math.random()<.6?'calme':'agite';
+ if(G.room==='cdi')type='calme';
  const c={skin:pick(SKINS),hair:pick(HAIRS),shirt:pick(SHIRTS),pants:pick(['#2b2b44','#333','#3b4f7a','#4a3a2a']),long:Math.random()<.4};
  if(type==='calme')c.phones=1;if(type==='perdu')c.bag='#6a3a8a';
  ents.push({name:pick(NAMES),arch:pick(ARCH_BY_TYPE[type]||['turbulent']),x,y:FLOOR-16,dir:Math.random()<.5?-1:1,sp:type==='agite'?rnd(.6,1):type==='calme'?rnd(.25,.45):rnd(.3,.5),type,frz:0,gone:0,t:ri(0,99),c,warned:0});
@@ -606,7 +612,7 @@ function useStar(){
 }
 
 /* ================== INTERACTIONS ================== */
-function talk(n){if(escortGuard(n))return;if(n.id==='cef'&&cefLeave())return;if(arrestTalk(n))return;if(n.id==='daily'){dTalk(n);return;}if(dIntercept(n))return;if(axIntercept(n))return;if(react(n))return;if(qTalk(n))return;talkBase(n);}
+function talk(n){if(escortGuard(n))return;if(cdiTalk(n))return;if(n.id==='cef'&&cefLeave())return;if(arrestTalk(n))return;if(n.id==='daily'){dTalk(n);return;}if(dIntercept(n))return;if(axIntercept(n))return;if(react(n))return;if(qTalk(n))return;talkBase(n);}
 function talkBase(n){
  const a=aed();
  switch(n.id){
@@ -778,6 +784,7 @@ function digicode(door){
 }
 function useDoor(d){
  if(d.lock&&!prog.items[d.lock]){say([['','C\'est fermé à clé. Il faut le trousseau du bâtiment Arts.']]);return;}
+ if(d.cdi&&!cdiOpen()){say([['Porte du CDI','Fermé. Ouvert de 8h30 à 12h et de 13h45 à 16h30. Quart d\'heure lecture à 13h30.']]);return;}
  if(d.code&&!prog.segpa){digicode(d);return;}
  if(d.gym&&!G.inv.cleGym){say([['','Le gymnase est fermé. Les clés sont à l\'accueil (hall), à certaines heures.']]);return;}
  enterRoom(d.to,d.tx);
@@ -845,7 +852,7 @@ const ARCH={
 };
 const OLD_ARCH={agite:'turbulent',perdu:'nouveau',calme:'timide',pepite:'frimeur'};
 const ARCH_BY_TYPE={agite:['turbulent','frimeur','blagueur'],perdu:['nouveau','timide'],calme:['intello','timide'],pepite:['frimeur','turbulent','intello','blagueur','nouveau']};
-const CTX={foot:{grp:'l\'équipe',what:'le match'},viking:{grp:'le clan',what:'la cérémonie viking'},film:{grp:'le film',what:'le tournage'},mission:{grp:'ce plan',what:'la suite'}};
+const CTX={cdi:{grp:'le club lecture',what:'la séance au CDI'},foot:{grp:'l\'équipe',what:'le match'},viking:{grp:'le clan',what:'la cérémonie viking'},film:{grp:'le film',what:'le tournage'},mission:{grp:'ce plan',what:'la suite'}};
 const ANGLES={
  gloire:['Tout le collège va te regarder pendant {what}.','Tu seras la star de {grp}, au premier rang.','On mettra ta photo partout. Tu vas briller.','Demain, tout le monde parlera de toi.'],
  collectif:['Dans {grp}, personne ne reste seul.','On a besoin de toi : tu feras partie de la bande.','Avec nous, tu auras enfin une équipe soudée.','On se serre les coudes, toujours ensemble.'],
@@ -946,7 +953,7 @@ function cefLeave(){const a=aed();
      say([['M. Cefalielo',LEAVE_TXT[a.id]||'Beau travail aujourd\'hui.'],['M. Cefalielo','Tu veux prendre ta journée ? Je te couvre.']],()=>choose('M. Cefalielo','Prendre ta journée ? La partie se termine tout de suite, avec la mention « '+(fem?'Lâcheuse':'Lâcheur')+' ».',['Oui, je rentre','Non, je reste'],i=>{if(i===0)endDay(true,'lache');else say([['M. Cefalielo','Courageux. Ou inconscient.']]);}));return true;}
  return false;}
 const LEAVE_TXT={aimad:'Une équipe montée en une matinée, avec M. Boussat dans les buts. Zidane serait fier.',rose:'Un clan viking complet. Par Odin, tu as mérité ton après-midi.',thomas:'Ton court-métrage, je l\'ai regardé trois fois. Cannes t\'attend.',brad:'Gabryel ne jure plus que par toi. Même moi, je n\'y étais jamais arrivé.',melvin:'Le serveur ne hante plus personne. Super-TICE a droit au repos.',clara:'Rose-Line est apaisée. C\'est un exploit diplomatique.',linda:'Je ne sais pas ce qu\'il y avait dans ce gâteau, mais la direction est toute douce.',julien:'Dadam a son cheval, son colt et son chapeau. Le Far West se passera de toi cet après-midi.',milouda:'Ce thé à la menthe… le meilleur du département.',sufian:'Kevin est retrouvé. Sans toi, il serait encore dans la nature.',yanis:'Tes stickers de l\'OM ? Je n\'ai rien vu. File avant que M. Nahon les voie.'};
-const BADGES=[['lacheur','🏃','Lâcheur','Prendre sa journée après avoir fini sa quête perso'],['gardien','🧤','Gardien de but','Battre le prof d\'EPS aux penaltys'],['maryse','💉','Ami de Maryse','Être soigné 2 fois par Maryse dans la journée'],
+const BADGES=[['statue','🗿','Statue','Livre en main, immobile sous le regard de Mme Pillant'],['rat','📚','Rat de bibliothèque','Réussir 2 quêtes du CDI dans la même journée'],['biblio','📖','Bibliothèque complète','Trouver le livre de chacun des 11 AED'],['lacheur','🏃','Lâcheur','Prendre sa journée après avoir fini sa quête perso'],['gardien','🧤','Gardien de but','Battre le prof d\'EPS aux penaltys'],['maryse','💉','Ami de Maryse','Être soigné 2 fois par Maryse dans la journée'],
  ['nonahon','👻','Jamais croisé Nahon','Finir une journée sans que M. Nahon te voie'],['zero','😇','Zéro soufflante','Finir une journée sans soufflante'],
  ['evac','🚨','Évacuation éclair','Réussir l\'exercice d\'évacuation'],['yagoub','📋','Bras droit','Réussir 2 missions de M. Yagoub dans la journée'],
  ['juste','⚖️','Juste','Finir avec 10 élèves en perm et aucune injustice'],['boussole','🧭','Boussole','Aider 5 élèves perdus dans la journée'],
@@ -1653,14 +1660,105 @@ function arrestTalk(n){
    toggleHide(80);return true;}
  return false;
 }
+/* ================== CDI & QUART D'HEURE LECTURE ================== */
+const LEC0=810,LEC1=825; // 13h30 – 13h45
+const cdiOpen=()=>(G.gm>=510&&G.gm<720)||(G.gm>=LEC1&&G.gm<990);
+const lectureOn=()=>G.gm>=LEC0&&G.gm<LEC1;
+const PADDLE=['Le paddle pour les nuls','Chapitre 1 : se mettre debout. Chapitre 2 : tomber. Chapitre 3 à 12 : voir chapitre 2.'];
+const BOOKS={melvin:PADDLE,aimad:PADDLE,thomas:PADDLE,brad:PADDLE,
+ julien:['Être chauve, c\'est dans la tête','« Le cheveu est une construction sociale. » Tu te sens déjà plus léger.'],
+ milouda:['Poèmes de Federico García Lorca','Des poèmes andalous, de la lune, des citrons… Tu soupires. Le thé à la menthe irait si bien avec.'],
+ sufian:['Kylian Mbappé : mon autobiographie','Page 1 : « J\'ai toujours su. » Page 2 : « Vraiment toujours. »'],
+ clara:['Narcos : l\'histoire de Pablo Escobar','Un marque-page tombe : c\'est un ticket de caisse… de 14 kg de farine. Pour le gâteau, sûrement.'],
+ yanis:['L\'OM, mon ex toxique','« Il m\'a fait souffrir. Je reviens toujours. Allez l\'OM. »'],
+ rose:['Demain, j\'arrête','Chapitre 1 lu en 3 minutes. Chapitre 2 remis à demain.'],
+ linda:['Un livre de cuisine','« Gâteau magique : ingrédients secrets ». La page est déchirée. Évidemment.']};
+const BOOK_SPOTS=[['cour',380],['hall',260],['couloirRDC',300],['couloir1',420],['couloir2',520],['refectoire',300],['perm',380],['artsRDC',220],['arts1',380],['portail',200]];
+const bookTitle=()=>(BOOKS[aed().id]||PADDLE)[0];
+const bookSpots=()=>BOOK_SPOTS.filter(s=>prog.items.cleArts||!s[0].startsWith('arts'));
+function bookInit(){const s=pick(bookSpots());G.book={room:s[0],x:safeX(s[0],s[1])};G.ev.push({k:'lecture',t:795,s:0});}
+const PIL_C={skin:'#f0cfb4',hair:'#8a5a3a',shirt:'#6a3a7a',pants:'#2a2a3a',long:1,glasses:1};
+const PIL_ROUTE=['artsRDC','cour','hall','couloirRDC','vie','couloir1','perm','couloir2','refectoire','cour','portail','hall','artsRDC'];
+function pilUpdate(s,m){
+ if(lectureOn()){
+   if(s.room==null||s.room==='cdi'||m>=s.next){s.i=s.room==='cdi'||s.room==null?0:(s.i+1)%PIL_ROUTE.length;const nr=PIL_ROUTE[s.i];
+     if(nr===G.room&&s.room!==G.room){s.x=Math.random()<.5?8:R[nr].w-18;s.dir=s.x<50?1:-1;}else s.x=ri(60,R[nr].w-60);
+     s.room=nr;s.next=m+1.2;}
+ }else{s.room=cdiOpen()?'cdi':null;s.x=380;s.dir=-1;}
+}
+function lectureTick(){
+ const e=G.ev.find(x=>x.k==='lecture');if(!e)return;const m=G.gm;
+ if(e.s===0&&m>=e.t){e.s=1;showBanner(`📖 Quart d'heure lecture à 13h30 ! Trouve ton livre « ${bookTitle()} » (il traîne quelque part). Si Mme Pillant te voit : livre en main et pas un geste.`,300,'#ffd166');}
+ if(e.s===1&&m>=LEC0&&!e.go){e.go=1;showBanner(G.inv.livre?'📖 C\'est l\'heure ! Mme Pillant fait sa ronde. Ne bouge plus quand elle passe.':'📖 C\'est l\'heure… et tu n\'as pas ton livre. Évite Mme Pillant !',220,'#ffb36b');}
+ if(e.s===1&&m>=LEC1){e.s=G.f.pilCaught?4:3;if(e.s===3)showBanner('📖 Fin du quart d\'heure lecture. Mme Pillant retourne au CDI, satisfaite.',170,'#7CFC9A');if(G.f.statue&&!G.f.pilCaught)badge('statue');}
+ if(!lectureOn()||G.hidden||G.over)return;
+ const nh=G.rm.nahon;if(nh&&nh.room===G.room&&G.rm.pil.room===G.room&&!G.f.nahonLit){G.f.nahonLit=1;nh.frz=m+6;showBanner('M. Nahon se fige, un livre à la main : « Le management pour les nuls ». Même lui a peur de Mme Pillant.',260,'#ffd166');egg('nahonlit');}
+ if(!seesPlayer('pil'))return;
+ const moving=P.vx!==0||!P.onG;
+ if(!G.inv.livre||moving){if(!(G.f.pilCd>m)){G.f.pilCd=m+4;G.f.pilCaught=1;hurt(2,'Mme Pillant : « '+(G.inv.livre?'On ne bouge PAS pendant la lecture !':'Et ton livre ?! Quart d\'heure lecture, ça vaut pour TOUT LE MONDE !')+' » (-2 ♥)',true);}}
+ else if(!G.f.statue){G.f.statue=1;showBanner('🗿 Mme Pillant passe… et hoche la tête. Bonne lecture.',150,'#7CFC9A');}
+}
+function takeBook(){const b=BOOKS[aed().id]||PADDLE;G.inv.livre=1;prog.books=prog.books||{};const first=!prog.books[aed().id];prog.books[aed().id]=1;save();
+ say([['',`Tu ramasses ton livre : « ${b[0]} ».`],[aed().n,b[1]]],()=>{if(first&&Object.keys(prog.books).length>=AEDS.length)badge('biblio');});}
+/* --- quêtes de Mme Pillant --- */
+const CDI_Q={retard:'📚 Ramène 3 livres en retard',bavard:'🤫 Fais taire Noé au fond du CDI',dewey:'🗂️ Le quiz de la classification'};
+const cdiS=()=>{if(!G.cdi)G.cdi={n:0,cur:null,order:shuffle(Object.keys(CDI_Q)),got:0,spots:[]};return G.cdi;};
+const DEWEY=[['Où range-t-on un livre sur les dinosaures ?',['500 – Sciences','800 – Littérature','300 – Société'],0],
+ ['Et un livre sur la Révolution française ?',['900 – Histoire et géographie','200 – Religions','600 – Techniques'],0],
+ ['Le manuel « Le paddle pour les nuls » ?',['700 – Arts, loisirs et sports','100 – Philosophie','400 – Langues'],0],
+ ['Un recueil de poèmes ?',['800 – Littérature','500 – Sciences','000 – Généralités'],0],
+ ['« Comment réparer un tiroir » ?',['600 – Techniques','900 – Histoire','300 – Société'],0]];
+function cdiComplete(){const c=cdiS();c.n++;c.cur=null;const add=hard()?2:4;G.permBonus=(G.permBonus||0)+add;prog.cdiTotal=(prog.cdiTotal||0)+1;save();
+ showBanner(`📚 Mme Pillant accueille des élèves au CDI : la perm gagne ${add} places !`,220,'#7CFC9A');if(c.n>=2)badge('rat');}
+function pilTalk(){
+ const P1='Mme Pillant',c=cdiS();
+ if(lectureOn()){say([[P1,G.inv.livre?'Chut. On lit.':'Chut ! Et ton livre ?']]);return;}
+ if(G.room!=='cdi'){say([[P1,'Le CDI est ouvert de 8h30 à 12h et de 13h45 à 16h30. Et à 13h30, quart d\'heure lecture !']]);return;}
+ if(c.cur==='retard'){if(c.got>=3)say([[P1,'Les trois ! Ils sont même pas trop abîmés. Merci !']],cdiComplete);else say([[P1,`Encore ${3-c.got} livre${3-c.got>1?'s':''} en retard. Ils traînent dans le collège, à la page 12, comme d'habitude.`]]);return;}
+ if(c.cur==='bavard'){say([[P1,'Noé, au fond. Il parle depuis ce matin. Fais-le taire, avec diplomatie.']]);return;}
+ if(c.cur==='dewey'){deweyQuiz();return;}
+ if(c.n>=2){say([[P1,'Merci pour aujourd\'hui. Le CDI n\'a jamais été aussi calme.']]);return;}
+ const k=c.order[c.n];c.cur=k;
+ if(k==='retard'){c.got=0;c.spots=shuffle(bookSpots().filter(s=>s[0]!==G.book.room)).slice(0,3).map(s=>({room:s[0],x:safeX(s[0],s[1]+40),got:0}));
+   say([[P1,'Bonjour ! Tu tombes bien. Si tu m\'aides, je peux prendre des élèves de la perm au CDI.'],[P1,'Trois livres en retard traînent dans le collège. Ramène-les-moi.']],()=>showBanner('📚 Quête du CDI : 3 livres en retard ('+c.spots.map(s=>ROOMN(s.room)).join(', ')+')',220,'#9ad0ff'));}
+ if(k==='bavard'){c.arch=pick(['blagueur','frimeur','turbulent']);say([[P1,'Bonjour ! Si tu m\'aides, je prends des élèves de la perm au CDI.'],[P1,'Noé, au fond, n\'arrête pas de parler. Je n\'en peux plus. Fais-le taire.']]);}
+ if(k==='dewey')say([[P1,'Bonjour ! Si tu m\'aides, je prends des élèves de la perm au CDI.'],[P1,'Mais d\'abord, un petit test. Un surveillant doit savoir ranger un livre.']],deweyQuiz);
+}
+function deweyQuiz(){
+ const P1='Mme Pillant',qs=shuffle(DEWEY).slice(0,3);let i=0,ok=0;
+ const ask=()=>{const q=qs[i],o=shuffle(q[1].map((t,j)=>[t,j]));persGoodIdx=o.findIndex(x=>x[1]===q[2]);
+   choose('🗂️ Classification – '+(i+1)+'/3',q[0],o.map(x=>x[0]),k=>{const good=o[k][1]===q[2];if(good)ok++;i++;
+     say([[P1,good?'Exactement.':'Non… '+q[1][q[2]]+'.']],()=>{if(i<3)return ask();
+       if(ok>=2)say([[P1,`${ok}/3. Tu peux ranger mes livres quand tu veux.`]],cdiComplete);else say([[P1,`${ok}/3… Reviens me voir quand tu auras révisé.`]]);});});};
+ ask();
+}
+function cdiNpcs(room,L){
+ const c=G.cdi;
+ if(G.book&&!G.inv.livre&&G.book.room===room)L.push({id:'livre',name:'Un livre',x:G.book.x,obj:'livre'});
+ if(c&&c.cur==='retard')c.spots.forEach((s,i)=>{if(!s.got&&s.room===room)L.push({id:'retour',name:'Livre du CDI',x:s.x,obj:'retour',i});});
+ if(room==='cdi'&&c&&c.cur==='bavard')L.push({id:'bavard',name:'Noé',x:150,c:{skin:'#e8c4a0',hair:'#3a2210',shirt:'#e07a2a',pants:'#334'},dir:1});
+}
+function cdiTalk(n){
+ if(n.id==='pil'){pilTalk();return true;}
+ if(n.id==='livre'){takeBook();return true;}
+ if(n.id==='retour'){const c=cdiS(),s=c.spots[n.i];s.got=1;c.got++;showBanner(`📚 Livre du CDI récupéré (${c.got}/3)${c.got>=3?' : retourne voir Mme Pillant !':''}`,170,'#7CFC9A');return true;}
+ if(n.id==='bavard'){const c=cdiS();persCtx='cdi';persuade('Noé',c.arch,ok=>{if(ok){say([['Noé','… OK. Je me tais.'],['','Noé ouvre un manga. Silence total. Miracle.'],['Mme Pillant','Le silence… Enfin. Merci !']],cdiComplete);}else showBanner('Noé : « Bla bla bla… » Réessaie.',150,'#ffb36b');});return true;}
+ return false;
+}
+function drawCdi(){
+ for(const x of [70,150,330,410]){rect(x,FLOOR-70,60,70,'#7a5a3a');for(let r=0;r<4;r++){rect(x+3,FLOOR-66+r*17,54,13,'#5a3e26');for(let b=0;b<9;b++)rect(x+5+b*6,FLOOR-64+r*17+(b%3),4,11-(b%3),['#c33','#36c','#3a3','#cc3','#a3c','#e80'][(b+r+x)%6]);}}
+ rect(360,FLOOR-20,50,4,'#8a6a4a');rect(364,FLOOR-16,4,16,'#6a4a2a');rect(402,FLOOR-16,4,16,'#6a4a2a');
+}
+
 const evacOn=()=>G.ev.some(e=>e.k==='evac'&&e.s===1);
 /* ================== ÉVÉNEMENTS ================== */
 const EV_TXT={classe:'📻 Une classe est sans prof ! Va la surveiller 10 min : ',exclu:'📻 Un élève exclu doit aller en perm. Il attend : ',sortie:'📻 La bagarre de la sortie commence au portail ! Protège les élèves perdus !',crise:'📻 Rose-Line est au bord de la crise ! Elle est : ',evac:'🚨 ALARME INCENDIE – exercice d\'évacuation ! Siffle les élèves pour les renvoyer dans la cour.',taig:'📻 Taïg fait un malaise au 1er étage ! Vite !',blesse:'📻 Un élève s\'est blessé : ',panne:'📻 Panne informatique : ',permduty:'📻 Thomas, on a besoin de toi en perm (20 min).'};
 const ROOMN=id=>R[id].name.toLowerCase();
 function eventsTick(){
  const m=G.gm;
- let busy=G.ev.filter(x=>(x.s===1||x.s===2)&&x.k!=='rumeur').length;
+ let busy=G.ev.filter(x=>(x.s===1||x.s===2)&&x.k!=='rumeur'&&x.k!=='lecture').length;
  for(const e of G.ev){
+   if(e.k==='lecture')continue;
    if(e.s===0&&m>=e.t&&busy>=3&&!e.quest&&!['rumeur','sortie','evac','crise'].includes(e.k)){e.t=m+12;continue;}
    if(e.k==='ax'){if(e.s===0&&m>=e.t){axAlert(e,m);busy++;}else if((e.s===1||e.s===2)&&m>e.dl)axFail(e);continue;}
    if(e.s===0&&m>=e.t){
@@ -1753,7 +1851,7 @@ function update(){
  if(P.cool>0)P.cool--;
  if(KP.b&&P.cool<=0&&!frozen){P.cool=24;const rg=70*(G.whistleUntil>G.gm?2:1);waves.push({x:P.x+(P.dir>0?10:-4),y:P.y+4,dir:P.dir,d:0,max:rg});}
  if(KP.u){if(G.hidden)toggleHide();else doInteract();}
- arrestTick();
+ arrestTick();lectureTick();
  if(KP.t&&!paused)talkie();
  if(KP.s&&!paused)useStar();
  if(KP.rw&&!paused)useReward();
@@ -1856,6 +1954,7 @@ function draw(){
    if(G.room==='segpa'&&G.gm>=600&&G.gm<900){ctx.globalAlpha=.45;rect(260,FLOOR,160,4,'#9cf');ctx.globalAlpha=1;text('⚠ SOL MOUILLÉ',340,FLOOR-14,'#ffd166',6);}
  }
  if(r.classroom){rect(110,40,100,34,'#2a4a3a');rect(110,74,100,3,'#8a6a4a');text(r.name.replace('Salle ',''),160,44,'#fff',8);}
+ if(G.room==='cdi')drawCdi();
  for(const s of r.signs){ctx.font='bold 7px monospace';const w=ctx.measureText(s[1]).width+8;rect(s[0]-w/2,68,w,11,'#fdf6e3');rect(s[0]-w/2,68,w,1,'#999');text(s[1],s[0],70,'#333',7);}
  for(const p of plats()){
    if(G.room==='horti'&&p[0]===140){rect(p[0]+9,p[1],6,FLOOR-p[1],'#2f7d32');rect(p[0],p[1],p[2],4,'#4caf50');continue;}
@@ -1867,7 +1966,7 @@ function draw(){
  for(const p of G.pick)if(p.room===G.room&&(!p.open||infOpen())){const bob=Math.sin(tick/12)*1.5;text(p.emoji,p.x+6,p.y+bob,'#fff',9);if(Math.abs(P.x+5-p.x-6)<12&&Math.abs(P.y+8-p.y-6)<16){G.inv[p.id]=1;G.pick=G.pick.filter(q=>q!==p);showBanner('Tu ramasses : '+p.label,150,'#7CFC9A');}}
  if(G.room==='horti'){rect(120,30,240,4,'#e0f0e0');for(let i=120;i<360;i+=24)rect(i,30,2,130,'#e0f0e088');}
  for(const d of r.doors){
-   const locked=(d.lock&&!prog.items[d.lock])||(d.code&&!prog.segpa);
+   const locked=(d.lock&&!prog.items[d.lock])||(d.code&&!prog.segpa)||(d.cdi&&!cdiOpen());
    rect(d.x-1,FLOOR-27,18,27,'#3b2a1a');rect(d.x+1,FLOOR-25,14,25,locked?'#7a3030':'#a0703a');rect(d.x+11,FLOOR-13,2,2,'#ffd166');
    if(d.code)rect(d.x+17,FLOOR-18,4,6,prog.segpa?'#3c3':'#333');
    if(d.to==='infirmerie')rect(d.x+5,FLOOR-22,6,6,infOpen()?'#3c3':'#c33');
@@ -1880,6 +1979,7 @@ function draw(){
    if(Math.abs(P.x+5-it.x-6)<12&&Math.abs(P.y+8-it.y-6)<14){prog.items[it.id]=1;save();showBanner('Tu ramasses : '+it.label,150,'#7CFC9A');if(it.id==='cd')quest('cd');}
  }
  for(const n of npcs(G.room)){
+   if(n.obj==='livre'||n.obj==='retour'){rect(n.x,FLOOR-4,12,4,n.obj==='livre'?'#c33':'#36c');rect(n.x+1,FLOOR-5,10,1,'#fff');text(n.obj==='livre'?'📕':'📘',n.x+6,FLOOR-16,'#fff',7);continue;}
    if(n.obj==='chocos'){rect(n.x-2,FLOOR-22,16,22,'#6a4a2a');rect(n.x-4,FLOOR-24,20,3,'#8a6a4a');rect(n.x,FLOOR-30,12,6,'#1a1a3a');rect(n.x+1,FLOOR-29,10,1,'#e8c060');rect(n.x+5,FLOOR-30,2,6,'#c33');continue;}
    if(n.obj==='cafe'){rect(n.x,FLOOR-30,16,30,'#444');rect(n.x+3,FLOOR-26,10,6,'#9cf');rect(n.x+5,FLOOR-10,6,5,'#fff');text('CAFÉ',n.x+8,FLOOR-40,'#ffd166',6);continue;}
    if(n.obj==='panneau'){rect(n.x-6,80,28,22,'#7a5a3a');rect(n.x-4,82,24,18,'#f5f0dc');rect(n.x-2,85,10,1,'#c33');for(let i=0;i<4;i++)rect(n.x-2,89+i*3,18,1,'#666');text('INFOS',n.x+8,70,'#ffd166',6);continue;}
@@ -1910,7 +2010,7 @@ function draw(){
  // direction
  const relevant=!!poste(G.gm)||aed().id==='yanis';
  for(const id in G.rm){const s=G.rm[id],ro=ROAM[id];if(s.room!==G.room)continue;
-   if(ro.cone&&!(s.frz>G.gm)){ctx.globalAlpha=relevant&&!invisibleToDirection()?.18:.07;ctx.fillStyle='#ff4444';ctx.beginPath();ctx.moveTo(s.x+5,FLOOR-12);ctx.lineTo(s.x+5+s.dir*ro.cone,FLOOR-28);ctx.lineTo(s.x+5+s.dir*ro.cone,FLOOR);ctx.closePath();ctx.fill();ctx.globalAlpha=1;}
+   if(ro.cone&&!(s.frz>G.gm)&&(id!=='pil'||lectureOn())){ctx.globalAlpha=relevant&&!invisibleToDirection()?.18:.07;ctx.fillStyle='#ff4444';ctx.beginPath();ctx.moveTo(s.x+5,FLOOR-12);ctx.lineTo(s.x+5+s.dir*ro.cone,FLOOR-28);ctx.lineTo(s.x+5+s.dir*ro.cone,FLOOR);ctx.closePath();ctx.fill();ctx.globalAlpha=1;}
    person(s.x,FLOOR-16,Object.assign({},G.q&&G.q.om?omify(ro.c):ro.c,{smoke:id==='nahon'&&G.room==='parking'}),s.dir,tick,{still:s.frz>G.gm});
    text(ro.name,s.x+5,FLOOR-25,s.frz>G.gm?'#aaa':'#ff9a9a',6);
    if(s.frz>G.gm)text('☕',s.x+5,FLOOR-35,'#fff',7);else if(G.f.cake>G.gm&&id!=='cef')text('🍰',s.x+5,FLOOR-35,'#fff',7);
@@ -1931,6 +2031,7 @@ function draw(){
  if(G.braddy>G.gm&&G.room!=='parking'){const b=byId('brad');person(P.x-16*P.dir,FLOOR-16,b,P.dir,P.t,{});}
  const listing=G.starUntil>G.gm&&aed().star==='liste';
  if(!(P.inv>0&&Math.floor(P.inv/4)%2))person(P.x,P.y,aed(),P.dir,P.t,{still:!P.vx&&P.onG,alpha:G.hidden?.45:null});
+ if(lectureOn()&&G.inv.livre&&!P.vx&&P.onG)text('📖',P.x+5,P.y-10,'#fff',8);
  if(G.hidden)text('🙈',P.x+5,P.y-12,'#fff',8);
  qDrawPlayer();
  if(listing){rect(P.x+7,P.y+6,5,6,'#fff');text('📝',P.x+5,P.y-12,'#fff',7);}
@@ -1949,6 +2050,7 @@ function pendLabel(e){
  case 'panne':return 'Panne ('+ROOMN(e.room)+')';
  case 'permduty':return 'Perm '+Math.floor(e.acc||0)+'/20 min';
  case 'evac':return 'Évacuation '+G.evacGot+'/'+G.evacNeed;
+ case 'lecture':return G.inv.livre?'📖 Quart d\'heure lecture 13h30 : immobile si Mme Pillant te voit':'📖 Trouve ton livre « '+bookTitle()+' »';
  case 'arrest':return (escHas('clara')?'Clara → placard (bureau du principal)':'Retrouver Clara ('+ROOMN(colPos('clara').room)+')')+' · police : '+ROOMN(G.police.room);
  case 'classe':return 'Classe sans prof ('+ROOMN(e.room)+') '+Math.floor(e.acc)+'/10 min';
  case 'exclu':return e.s===2?'Élève exclu → perm':'Élève exclu ('+ROOMN(e.room)+')';
