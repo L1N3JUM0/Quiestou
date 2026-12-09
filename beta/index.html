@@ -137,7 +137,7 @@ const QUESTS=[
  ['crepe','La crêpe parfaite'],['maxens','Spider-Max descend'],['tramier','Le fantôme de M. Tramier'],
  ['yanis','Le retour de Yanis'],['taig','Premiers secours pour Taïg'],['fariz','Fariz à la cantine'],['bagarre','Naïl contre Saïd'],
 ];
-const EGGS=[['cafe5','Caféinomane (5 cafés dans la journée)'],['perm30','Chouffeur d\'élite (30 élèves en perm)'],['yanis','Yanis est jouable'],['dalida','Gabryel chante (très) faux'],['nicolas','Nicolas est embauché'],['nahonlit','M. Nahon lit aussi (quart d\'heure lecture)']];
+const EGGS=[['cafe5','Caféinomane (5 cafés dans la journée)'],['perm30','Chouffeur d\'élite (30 élèves en perm)'],['yanis','Yanis est jouable'],['dalida','Gabryel chante (très) faux'],['nicolas','Nicolas est embauché'],['nahonlit','M. Nahon lit aussi (quart d\'heure lecture)'],['vanne','Thomas a saisi la vanne de M. Boussat']];
 
 /* ================== SAUVEGARDE ================== */
 const SKEY='chouff_beta_v2';
@@ -334,9 +334,17 @@ function roamInit(){
 }
 function roamRoute(id){
  const r=ROAM[id];
- if(id==='bou'){const fol=followMilouda();if(fol)return null;const ml=aed().id==='milouda'||aed().id==='linda'||G.duty.includes('milouda')||G.duty.includes('linda');return ml?['gestion','vie','cour','gestion']:r.route;}
+ if(id==='bou'){const fol=followMilouda()||bouThomas();if(fol)return null;const ml=aed().id==='milouda'||aed().id==='linda'||G.duty.includes('milouda')||G.duty.includes('linda');return ml?['gestion','vie','cour','gestion']:r.route;}
  return r.route;
 }
+const BOU_JOKES=['Alors ? Tu es le troisième de ta fratrie ?','Alors ? Toujours le troisième de ta fratrie ?','Alors… le troisième de ta fratrie ? Hé hé.'];
+function bouThomas(){const p=period(G.gm);return aed().id==='thomas'&&p[3]===3&&G.f.bouJokeP!==p[0]&&!G.f.bouAvoid&&(G.f.bouJokes||0)<3&&!G.hidden;}
+function bouAvoids(){if(aed().id!=='thomas'||!G.f.bouAvoid)return false;const q=G.q;return !(q&&q.film&&!q.done&&!q.dir);}
+function bouJokeTick(){const s=G.rm.bou;if(!s||!bouThomas()||s.room!==G.room||Math.abs(s.x-P.x)>26||dlgOpen()||G.over)return;
+ G.f.bouJokeP=period(G.gm)[0];G.f.bouJokes=(G.f.bouJokes||0)+1;const k=G.f.bouJokes;
+ say([['M. Boussat',BOU_JOKES[k-1]]].concat(k===1?[['Thomas','… Hein ?']]:k===2?[['Thomas','(soupir)']]:[['Thomas','(il compte jusqu\'à dix dans sa tête)']]));}
+function bouVanne(n){if(n.id!=='bou'||aed().id!=='thomas'||(G.f.bouJokes||0)<3||G.f.bouAvoid||(G.q&&!G.q.done&&!G.q.dir&&G.q.film))return false;
+ say([['Thomas','Je crois qu\'on a saisi la vanne !'],['M. Boussat','… Ah. Bon. Très bien.'],['','M. Boussat tourne les talons. Il t\'évitera désormais.']],()=>{G.f.bouAvoid=1;egg('vanne');});return true;}
 function followMilouda(){return aed().id==='milouda'&&!G.duty.includes('linda');}
 function roamUpdateGlobal(){
  const m=G.gm,meeting=m>=480&&m<530;
@@ -348,7 +356,7 @@ function roamUpdateGlobal(){
    if(s.frz>m){s.room=r.home;continue;}
    if(meeting&&id!=='cef'&&id!=='lr'){if(s.room!=='direction'){s.room='direction';s.x=200+Object.keys(ROAM).indexOf(id)*60;}continue;}
    if(id==='nahon'&&(G.f.nahonParking>m||(ax('oasis')&&ax('oasis').s===1))){const sr=G.f.nahonParking>m?'parking':smokeRoom();if(s.room!==sr){s.room=sr;s.x=220;}continue;}
-   if(id==='bou'&&followMilouda()){
+   if(id==='bou'&&(followMilouda()||bouThomas())){
      if(s.room!==G.room&&m>=s.next){s.room=G.room;s.x=P.x<R[G.room].w/2?R[G.room].w-20:10;s.next=m+3;}
      continue;}
    const route=roamRoute(id)||r.route;
@@ -379,7 +387,8 @@ function roamLocal(){
    const r=ROAM[id],s=G.rm[id];
    if(s.room!==G.room)continue;
    const meeting=m>=480&&m<530&&s.room==='direction';
-   if(id==='bou'&&followMilouda()){const dx=P.x-s.x;if(Math.abs(dx)>22){s.dir=Math.sign(dx);s.x+=s.dir*.9;}continue;}
+   if(id==='bou'&&(followMilouda()||bouThomas())){const dx=P.x-s.x;if(Math.abs(dx)>22){s.dir=Math.sign(dx);s.x+=s.dir*.9;}continue;}
+   if(id==='bou'&&bouAvoids()&&s.room===G.room){const dx=s.x-P.x;if(Math.abs(dx)<160){s.dir=dx>=0?1:-1;s.x=clamp(s.x+s.dir*1.1,12,R[G.room].w-24);}continue;}
    if(id==='pil'&&!lectureOn())continue;
    if(!meeting&&!(s.frz>m)&&!(G.f.cake>m&&id!=='cef')){s.x+=s.dir*r.spd;if(s.x<6||s.x>R[G.room].w-16){s.dir*=-1;s.x=clamp(s.x,6,R[G.room].w-16);}if(Math.random()<.003)s.dir*=-1;}
    if(r.safe||s.frz>m||(G.f.cake>m&&id!=='cef'))continue;
@@ -612,7 +621,7 @@ function useStar(){
 }
 
 /* ================== INTERACTIONS ================== */
-function talk(n){if(escortGuard(n))return;if(cdiTalk(n))return;if(n.id==='cef'&&cefLeave())return;if(arrestTalk(n))return;if(n.id==='daily'){dTalk(n);return;}if(dIntercept(n))return;if(axIntercept(n))return;if(react(n))return;if(qTalk(n))return;talkBase(n);}
+function talk(n){if(escortGuard(n))return;if(cdiTalk(n))return;if(n.id==='cef'&&cefLeave())return;if(arrestTalk(n))return;if(n.id==='daily'){dTalk(n);return;}if(dIntercept(n))return;if(axIntercept(n))return;if(bouVanne(n))return;if(react(n))return;if(qTalk(n))return;talkBase(n);}
 function talkBase(n){
  const a=aed();
  switch(n.id){
@@ -1628,7 +1637,8 @@ const ESCORT_STARTERS=['exclu','yagstu','blesse','kevin','nicolas','oasis'];
 function escortGuard(n){
  if(!n)return true;
  const starts=ESCORT_STARTERS.includes(n.id)||(n.id==='daily'&&n.d&&dDef(n.d.id).kind==='cat')||(n.id==='col'&&n.col==='clara'&&arrestOn()&&!escHas('clara'));
- if(starts&&escFull()){showBanner('Tu accompagnes déjà 2 personnes. Dépose-en une d\'abord.',160,'#ffb36b');return true;}
+ const animal=n.id==='oasis'||(n.id==='daily'&&n.d&&dDef(n.d.id).kind==='cat');
+ if(starts&&escFull()&&!(animal&&(escHas('chat')||escHas('oasis')))){showBanner('Tu accompagnes déjà 2 personnes. Dépose-en une d\'abord.',160,'#ffb36b');return true;}
  return false;
 }
 /* ================== « ARRÊTEZ CLARA ! » ================== */
@@ -1759,7 +1769,7 @@ function eventsTick(){
  let busy=G.ev.filter(x=>(x.s===1||x.s===2)&&x.k!=='rumeur'&&x.k!=='lecture').length;
  for(const e of G.ev){
    if(e.k==='lecture')continue;
-   if(e.s===0&&m>=e.t&&busy>=3&&!e.quest&&!['rumeur','sortie','evac','crise'].includes(e.k)){e.t=m+12;continue;}
+   if(e.s===0&&m>=e.t&&busy>=3&&!e.quest&&!(e.k==='ax'&&e.id==='oasis'&&(G.daily||[]).some(d=>d.id==='chat'||d.id==='pigeon'))&&!['rumeur','sortie','evac','crise'].includes(e.k)){e.t=m+12;continue;}
    if(e.k==='ax'){if(e.s===0&&m>=e.t){axAlert(e,m);busy++;}else if((e.s===1||e.s===2)&&m>e.dl)axFail(e);continue;}
    if(e.s===0&&m>=e.t){
      if(e.k==='blesse'){const w=G.infW.find(w=>w[1]>m+5);if(!w){e.s=6;continue;}e.win=w;}
@@ -1851,7 +1861,7 @@ function update(){
  if(P.cool>0)P.cool--;
  if(KP.b&&P.cool<=0&&!frozen){P.cool=24;const rg=70*(G.whistleUntil>G.gm?2:1);waves.push({x:P.x+(P.dir>0?10:-4),y:P.y+4,dir:P.dir,d:0,max:rg});}
  if(KP.u){if(G.hidden)toggleHide();else doInteract();}
- arrestTick();lectureTick();
+ arrestTick();lectureTick();bouJokeTick();
  if(KP.t&&!paused)talkie();
  if(KP.s&&!paused)useStar();
  if(KP.rw&&!paused)useReward();
